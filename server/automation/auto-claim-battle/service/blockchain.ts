@@ -2,6 +2,10 @@ import { Client, PrivateKey } from "@hiveio/dhive"
 import { NodeSelector, HIVE_NODES } from "../../../shared/config/node-selector"
 import { logInfo, logError, logSuccess } from "../../../shared/lib/logger"
 import settings from "../config/settings"
+import {
+  buildHiveDexCustomJson,
+  buildTokenTransferPayload,
+} from "../../../../lib/hivedex"
 
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
@@ -11,7 +15,7 @@ function delay(ms: number): Promise<void> {
  * Handles all Hive blockchain broadcasts for the claim-battle bot.
  *
  * Posting-key operations : attack, claim
- * Active-key operations  : transferScrap (ssc-mainnet-hive)
+ * Active-key operations  : transferScrap (HiveDEX)
  *
  * Node selection: uses NodeSelector (PeakD beacon) to pick the best live
  * node at startup, then falls back to the static HIVE_NODES list.
@@ -144,7 +148,7 @@ export class BlockchainService {
   // ── Token Transfer ──────────────────────────────────────────────────────────
 
   /**
-   * Transfer SCRAP to the main account via Hive Engine (active key).
+   * Transfer SCRAP to the main account via HiveDEX (active key).
    * Used at the end of each account's cycle to consolidate earnings.
    */
   async transferScrap(
@@ -156,19 +160,10 @@ export class BlockchainService {
   ): Promise<string> {
     const key = PrivateKey.fromString(activeKey)
 
-    const op: [string, Record<string, unknown>] = [
-      "custom_json",
-      {
-        required_auths:         [username],
-        required_posting_auths: [],
-        id:                     "ssc-mainnet-hive",
-        json:                   JSON.stringify({
-          contractName:    "tokens",
-          contractAction:  "transfer",
-          contractPayload: { symbol: "SCRAP", to, quantity: quantity.toString(), memo },
-        }),
-      },
-    ]
+    const op = buildHiveDexCustomJson(
+      username,
+      buildTokenTransferPayload("SCRAP", to, quantity, memo),
+    )
 
     const tx = await this.client.broadcast.sendOperations([op as any], key)
     logInfo(`Transfer | ${username} → ${to} | ${quantity.toFixed(3)} SCRAP | TX: ${tx.id.slice(0, 10)}...`)

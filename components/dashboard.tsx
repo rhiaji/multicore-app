@@ -10,6 +10,7 @@ import { RefreshCw, Trash2, ShoppingCart, ArrowLeftRight, Plus, CheckCircle2, Co
 import Link from "next/link"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { HiveLoginNav } from "@/components/market/hive-login-nav"
+import { getHiveDexScrapBalances } from "@/lib/hivedex"
 
 async function fetchPlayerData(username: string): Promise<PlayerData> {
   const res = await fetch(`https://api.terracoregame.com/player/${username}`)
@@ -63,26 +64,14 @@ async function fetchUserItems(username: string): Promise<UserRelic[]> {
 }
 
 async function fetchScrapBalance(username: string): Promise<ScrapBalance> {
-  const res = await fetch("https://herpc.dtools.dev/contracts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      id: 0,
-      jsonrpc: "2.0",
-      method: "findOne",
-      params: {
-        contract: "tokens",
-        table: "balances",
-        query: { symbol: "SCRAP", account: username },
-        limit: 1,
-        offset: 0,
-      },
-    }),
-  })
-  if (!res.ok) throw new Error(`Failed to fetch SCRAP balance (${res.status}).`)
-  const json = await res.json()
-  if (!json.result) throw new Error(`No SCRAP balance found for "${username}".`)
-  return json.result as ScrapBalance
+  const balances = await getHiveDexScrapBalances(username)
+  return {
+    account: username,
+    symbol: "SCRAP",
+    balance: String(balances.balance),
+    stake: String(balances.stake),
+    pendingUnstake: String(balances.pendingUnstake),
+  }
 }
 
 async function fetchHiveData(username: string): Promise<HiveData> {
@@ -256,6 +245,8 @@ export function Dashboard() {
           ? (player.reason as Error).message
           : quests.status === "rejected"
           ? (quests.reason as Error).message
+          : balance.status === "rejected"
+          ? (balance.reason as Error).message
           : null
 
       setActiveAccount({

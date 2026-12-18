@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "auto:quest": "tsx server/automation/auto-quest/index.ts",
     "auto:claim-battle": "tsx server/automation/auto-claim-battle/index.ts",
+    "auto:stake": "tsx server/automation/auto-stake/index.ts",
+    "auto:upgrade": "tsx server/automation/auto-upgrade/index.ts",
     "auto:relic-market": "tsx server/automation/auto-relic-market/index.ts",
     "auto:terracore": "tsx server/automation/terracore/index.ts",
     "auto:token-transfer": "tsx server/automation/auto-token-transfer/index.ts"

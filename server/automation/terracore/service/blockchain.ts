@@ -2,6 +2,11 @@ import { Client, PrivateKey } from "@hiveio/dhive"
 import { NodeSelector, HIVE_NODES } from "../../../shared/config/node-selector"
 import { logInfo, logError } from "../../../shared/lib/logger"
 import settings from "../config/settings"
+import {
+  buildHiveDexCustomJson,
+  buildTokenBurnPayload,
+  buildTokenTransferPayload,
+} from "../../../../lib/hivedex"
 
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
@@ -15,7 +20,7 @@ function txHash(): string {
  * Combined blockchain service for the terracore automation.
  *
  * Posting-key operations : attack, claim, collectQuest
- * Active-key operations  : startQuest, transferScrap (ssc-mainnet-hive)
+ * Active-key operations  : startQuest, transferScrap (HiveDEX)
  *
  * Node selection: uses NodeSelector (PeakD beacon) to pick the best live
  * node at startup, then falls back to the static HIVE_NODES list so dhive
@@ -203,7 +208,7 @@ export class BlockchainService {
   }
 
   /**
-   * Broadcast ssc-mainnet-hive SCRAP transfer to start a quest (active key).
+   * Broadcast a HiveDEX SCRAP burn to start a quest (active key).
    * Wraps in try/catch to prevent RC loss on failed broadcasts.
    */
   async startQuest(
@@ -221,19 +226,10 @@ export class BlockchainService {
     const memo = `terracore_quest_start-${questType}-${tier}-${hash}`
     const key  = PrivateKey.fromString(activeKey)
 
-    const op: [string, Record<string, unknown>] = [
-      "custom_json",
-      {
-        required_auths:         [username],
-        required_posting_auths: [],
-        id:                     "ssc-mainnet-hive",
-        json:                   JSON.stringify({
-          contractName:    "tokens",
-          contractAction:  "transfer",
-          contractPayload: { symbol: "SCRAP", to: "null", quantity: String(scrapCost), memo },
-        }),
-      },
-    ]
+    const op = buildHiveDexCustomJson(
+      username,
+      buildTokenBurnPayload("SCRAP", scrapCost, memo),
+    )
 
     try {
       const tx = await this.client.broadcast.sendOperations([op as any], key)
@@ -251,7 +247,7 @@ export class BlockchainService {
   // ── Token Transfer ──────────────────────────────────────────────────────────
 
   /**
-   * Transfer SCRAP to the main account via Hive Engine (active key).
+   * Transfer SCRAP to the main account via HiveDEX (active key).
    * Used at the end of each account's cycle to consolidate earnings.
    * Wraps in try/catch to prevent RC loss on failed broadcasts.
    */
@@ -271,19 +267,10 @@ export class BlockchainService {
 
     const key = PrivateKey.fromString(activeKey)
 
-    const op: [string, Record<string, unknown>] = [
-      "custom_json",
-      {
-        required_auths:         [username],
-        required_posting_auths: [],
-        id:                     "ssc-mainnet-hive",
-        json:                   JSON.stringify({
-          contractName:    "tokens",
-          contractAction:  "transfer",
-          contractPayload: { symbol: "SCRAP", to, quantity: quantity.toFixed(8), memo },
-        }),
-      },
-    ]
+    const op = buildHiveDexCustomJson(
+      username,
+      buildTokenTransferPayload("SCRAP", to, quantity, memo),
+    )
 
     try {
       const tx = await this.client.broadcast.sendOperations([op as any], key)

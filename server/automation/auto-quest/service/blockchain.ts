@@ -1,6 +1,10 @@
 import { Client, PrivateKey } from "@hiveio/dhive"
 import { NodeSelector, HIVE_NODES } from "../../../shared/config/node-selector"
 import { logInfo, logError } from "../../../shared/lib/logger"
+import {
+  buildHiveDexCustomJson,
+  buildTokenBurnPayload,
+} from "../../../../lib/hivedex"
 
 function txHash(): string {
   return Math.random().toString(36).slice(2, 22)
@@ -10,7 +14,7 @@ function txHash(): string {
  * Blockchain service for the auto-quest automation.
  *
  * collectQuest — terracore_quest_collect custom_json (posting key)
- * startQuest   — ssc-mainnet-hive SCRAP transfer (active key)
+ * startQuest   — HiveDEX SCRAP burn (active key)
  *
  * Node selection: self-owned NodeSelector fetches live beacon scores at
  * startup via initialize(). Falls back gracefully to the static HIVE_NODES
@@ -107,19 +111,10 @@ export class BlockchainService {
     const memo = `terracore_quest_start-${questType}-${tier}-${hash}`
     const key  = PrivateKey.fromString(activeKey)
 
-    const op: [string, Record<string, unknown>] = [
-      "custom_json",
-      {
-        required_auths:         [username],
-        required_posting_auths: [],
-        id:                     "ssc-mainnet-hive",
-        json:                   JSON.stringify({
-          contractName:    "tokens",
-          contractAction:  "transfer",
-          contractPayload: { symbol: "SCRAP", to: "null", quantity: String(scrapCost), memo },
-        }),
-      },
-    ]
+    const op = buildHiveDexCustomJson(
+      username,
+      buildTokenBurnPayload("SCRAP", scrapCost, memo),
+    )
 
     const tx = await this.client.broadcast.sendOperations([op as any], key)
     logInfo(`Start  | ${username} | ${questType} T${tier} | TX: ${tx.id.slice(0, 10)}...`)

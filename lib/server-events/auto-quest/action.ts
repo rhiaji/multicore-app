@@ -6,12 +6,21 @@
  * The calling page iterates with: for await (const evt of runAutoQuest(params)) { ... }
  */
 
-import { Client, PrivateKey }                                                       from "@hiveio/dhive"
-import { makeClientRelaxed }                                                       from "@/lib/shared/hive-client"
-import { fetchPlayer, fetchQuestBoard, fetchActiveQuests, fetchHiveEngineScrapBalance } from "@/lib/shared/api/terracore"
-import type { PlayerData, QuestBoard, ActiveQuest, QuestBoardSlot }                from "@/lib/shared/api/terracore"
-import { checkQuestRequirements }                                                   from "@/lib/quest-utils"
-import type { AutoQuestEvent }                                                      from "@/lib/shared/events/types"
+import { Client, PrivateKey } from "@hiveio/dhive"
+import { makeClientRelaxed } from "@/lib/shared/hive-client"
+import {
+  fetchPlayer,
+  fetchQuestBoard,
+  fetchActiveQuests,
+  fetchHiveDexScrapBalance,
+} from "@/lib/shared/api/terracore"
+import type { PlayerData, QuestBoard, ActiveQuest, QuestBoardSlot } from "@/lib/shared/api/terracore"
+import { checkQuestRequirements } from "@/lib/quest-utils"
+import {
+  buildHiveDexCustomJson,
+  buildTokenBurnPayload,
+} from "@/lib/hivedex"
+import type { AutoQuestEvent } from "@/lib/shared/events/types"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -94,20 +103,10 @@ async function startQuest(
   }
   const hash = Math.random().toString(36).slice(2, 22)
   const memo = `terracore_quest_start-${slot.quest_type}-${slot.tier}-${hash}`
-  const payload = {
-    contractName:    "tokens",
-    contractAction:  "transfer",
-    contractPayload: { symbol: "SCRAP", to: "null", quantity: String(slot.scrap_cost), memo },
-  }
-  const op: [string, Record<string, unknown>] = [
-    "custom_json",
-    {
-      required_auths:         [username],
-      required_posting_auths: [],
-      id:                     "ssc-mainnet-hive",
-      json:                   JSON.stringify(payload),
-    },
-  ]
+  const op = buildHiveDexCustomJson(
+    username,
+    buildTokenBurnPayload("SCRAP", slot.scrap_cost, memo),
+  )
   try {
     const tx = await client.broadcast.sendOperations([op as any], PrivateKey.fromString(activeKey))
     return tx.id
@@ -226,19 +225,19 @@ export async function* runAutoQuest(
           }
         }
 
-        // ── Start available quests — pre-validate HE SCRAP balance ────────
+        // ── Start available quests — pre-validate HiveDEX SCRAP balance ────
         const slotsToStart = availableSlots.slice(0, 3)
         if (slotsToStart.length > 0) {
           let heBalance = 0
           try {
             assertNotAborted(signal)
-            heBalance = await fetchHiveEngineScrapBalance(acc.username)
+            heBalance = await fetchHiveDexScrapBalance(acc.username)
           } catch (err) {
             if ((err as DOMException)?.name === "AbortError") throw err
             yield {
               type:     "rc-warning",
               username: acc.username,
-              message:  `Could not fetch HE SCRAP balance — skipping all quest starts to protect RC. (${err instanceof Error ? err.message : String(err)})`,
+              message:  `Could not fetch HiveDEX SCRAP balance — skipping all quest starts to protect RC. (${err instanceof Error ? err.message : String(err)})`,
             } as any
           }
 

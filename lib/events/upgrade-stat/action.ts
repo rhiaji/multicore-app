@@ -1,11 +1,15 @@
 // lib/events/upgrade-stat/action.ts
-// Burns SCRAP via Hive Engine to upgrade a stat (damage, defense, or engineering).
-// id: "ssc-mainnet-hive", contractName: "tokens", contractAction: "transfer"
-// contractPayload: { symbol: "SCRAP", to: "null", quantity: "<cost>", memo: "terracore_<stat>-<random_hash>" }
+// Burns SCRAP via HiveDEX to upgrade a stat (damage, defense, or engineering).
+// id: "hivedex", payload: { op: "token.burn", symbol: "SCRAP", amount, memo }
 // Cost = currentLevel ^ 2
-// Levels: damage = player.damage / 10, defense = player.defense / 10, engineering = player.engineering (as-is)
+// Levels: damage / defense = floor(raw stat / 10), engineering = raw stat.
 
-export type UpgradeStat = "damage" | "defense" | "engineering"
+import { upgradeCost } from "../../upgrade-utils"
+import type { UpgradeStat } from "../../upgrade-utils"
+import { buildTokenBurnPayload, HIVEDEX_CUSTOM_JSON_ID } from "../../hivedex"
+
+export { statLevel, upgradeCost } from "../../upgrade-utils"
+export type { UpgradeStat } from "../../upgrade-utils"
 
 export interface UpgradeStatParams {
   username: string
@@ -24,18 +28,6 @@ function randomHash(): string {
   )
 }
 
-/** Resolve the current level from raw player stat values. */
-export function statLevel(stat: UpgradeStat, player: { damage: number; defense: number; engineering: number }): number {
-  if (stat === "damage") return Math.floor(player.damage / 10)
-  if (stat === "defense") return Math.floor(player.defense / 10)
-  return player.engineering
-}
-
-/** Cost in SCRAP to upgrade = currentLevel ^ 2 */
-export function upgradeCost(currentLevel: number): number {
-  return currentLevel * currentLevel
-}
-
 export function upgradeStat(
   params: UpgradeStatParams,
   onResult: (result: UpgradeStatResult) => void,
@@ -46,25 +38,23 @@ export function upgradeStat(
   }
 
   const cost = upgradeCost(params.currentLevel)
-  const quantity = String(cost)
-  const memo = `terracore_${params.stat}-${randomHash()}`
-
-  const json = {
-    contractName: "tokens",
-    contractAction: "transfer",
-    contractPayload: {
-      symbol: "SCRAP",
-      to: "null",
-      quantity,
-      memo,
-    },
+  let payload: ReturnType<typeof buildTokenBurnPayload>
+  try {
+    payload = buildTokenBurnPayload("SCRAP", cost, `terracore_${params.stat}-${randomHash()}`)
+  } catch (error) {
+    onResult({
+      success: false,
+      message: error instanceof Error ? error.message : "Invalid SCRAP upgrade amount.",
+    })
+    return
   }
+  const quantity = cost.toString()
 
   window.hive_keychain.requestCustomJson(
     params.username,
-    "ssc-mainnet-hive",
+    HIVEDEX_CUSTOM_JSON_ID,
     "Active",
-    JSON.stringify(json),
+    JSON.stringify(payload),
     `Upgrade ${params.stat} — burn ${quantity} SCRAP`,
     (response) => {
       if (response.success) {

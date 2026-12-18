@@ -1,3 +1,9 @@
+import {
+  getHiveDexScrapBalances as fetchHiveDexScrapAccountBalances,
+  getHiveDexTokenBalances,
+  getHiveDexTokenBalance,
+} from "../../../lib/hivedex"
+
 /**
  * Shared Terracore API client — player data, battle targets, relics,
  * and quest board / active-quest helpers used by both the web API routes
@@ -183,69 +189,36 @@ export function canPlayerStartSlot(player: TerracorePlayer, slot: QuestBoardSlot
   return true
 }
 
-// ── Hive Engine token balances ────────────────────────────────────────────────
+// ── HiveDEX token balances ────────────────────────────────────────────────────
 
-const HE_API = "https://api.hive-engine.com/rpc/contracts"
-
-/**
- * Fetch the Hive Engine liquid SCRAP balance for a single account.
- * Returns 0 if the account has no SCRAP entry.
- */
-export async function getHiveEngineScrapBalance(username: string): Promise<number> {
-  const res = await fetch(HE_API, {
-    method:  "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0", id: 1, method: "find",
-      params: {
-        contract: "tokens",
-        table:    "balances",
-        query:    { symbol: "SCRAP", account: username },
-        limit:    1,
-        offset:   0,
-      },
-    }),
-  })
-  if (!res.ok) throw new Error(`HE balance fetch failed for ${username} (HTTP ${res.status})`)
-  const json = await res.json()
-  return parseFloat(json?.result?.[0]?.balance ?? "0")
+export interface HiveDexScrapAccountBalance {
+  balance: number
+  stake: number
 }
 
 /**
- * Batch-fetch Hive Engine liquid SCRAP balances for multiple accounts.
- * Uses a single $in query (HE caps at 1000 rows per request).
- * Returns a map of username → balance; missing accounts default to 0.
+ * Fetch liquid and staked HiveDEX SCRAP for one account.
  */
-export async function getHiveEngineScrapBalances(
+export async function getHiveDexScrapAccountBalance(
+  username: string,
+): Promise<HiveDexScrapAccountBalance> {
+  return fetchHiveDexScrapAccountBalances(username)
+}
+
+/**
+ * Fetch the HiveDEX liquid SCRAP balance for one account.
+ */
+export async function getHiveDexScrapBalance(username: string): Promise<number> {
+  return getHiveDexTokenBalance(username, "SCRAP")
+}
+
+/**
+ * Fetch HiveDEX SCRAP balances for multiple accounts.
+ */
+export async function getHiveDexScrapBalances(
   usernames: string[],
 ): Promise<Record<string, number>> {
-  const map: Record<string, number> = {}
-  for (const u of usernames) map[u] = 0  // default
-
-  const CHUNK = 1000
-  for (let i = 0; i < usernames.length; i += CHUNK) {
-    const chunk = usernames.slice(i, i + CHUNK)
-    const res = await fetch(HE_API, {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0", id: 1, method: "find",
-        params: {
-          contract: "tokens",
-          table:    "balances",
-          query:    { symbol: "SCRAP", account: { $in: chunk } },
-          limit:    CHUNK,
-          offset:   0,
-        },
-      }),
-    })
-    if (!res.ok) throw new Error(`HE batch balance fetch failed (HTTP ${res.status})`)
-    const json = await res.json()
-    for (const row of json?.result ?? []) {
-      map[row.account] = parseFloat(row.balance ?? "0")
-    }
-  }
-  return map
+  return getHiveDexTokenBalances(usernames, "SCRAP")
 }
 
 // ── Player fetches ────────────────────────────────────────────────────────────

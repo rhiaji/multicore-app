@@ -3,7 +3,7 @@ import settings from "../config/settings"
 import {
   getPlayerData,
   getAttackTargets,
-  getHiveEngineScrapBalance,
+  getHiveDexScrapBalance,
 } from "../../../shared/api/terracore"
 import { BlockchainService } from "./blockchain"
 import {
@@ -164,14 +164,14 @@ export class AccountAutomationService {
         logInfo(`[transfer] ${account.username} is the main account — skipping self-transfer`)
       } else {
         try {
-          // Wait for the claim mint to propagate on Hive Engine
+          // Wait for the claim mint to propagate on HiveDEX
           const propagationDelay = settings.delays.claimPropagation
-          logInfo(`Waiting ${propagationDelay / 1_000}s for claim to propagate on Hive Engine...`)
+          logInfo(`Waiting ${propagationDelay / 1_000}s for claim to propagate on HiveDEX...`)
           await delay(propagationDelay)
 
-          const heBalance = await getHiveEngineScrapBalance(account.username)
+          const heBalance = await getHiveDexScrapBalance(account.username)
           logInfo(
-            `[HE balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
+            `[HiveDEX balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
             ` (allowance: ${settings.transfer.scrapAllowance})`,
           )
 

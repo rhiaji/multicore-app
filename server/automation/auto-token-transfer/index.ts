@@ -1,18 +1,20 @@
 /**
  * server/automation/auto-token-transfer/index.ts
  *
- * Continuously sweeps a configurable token from every sub-account to a single
- * recipient.  Supports native HIVE / HBD and any Hive Engine token.
+ * Continuously transfers a configurable token between the main account and
+ * every sub-account. Supports native HIVE / HBD, HiveDEX SCRAP / FLUX,
+ * and other Hive Engine tokens.
  *
  * Required env vars:
  *   TOKEN_SYMBOL               — e.g. SCRAP, HIVE, HBD
- *   TOKEN_TRANSFER_RECIPIENT   — username that receives every sweep
+ *   TERRACORE_ACCOUNT_MAIN     — main account username
  *
  * Optional env vars:
  *   POLL_INTERVAL              — ms between loop cycles   (default: 60000)
  *   RUN_ONCE                   — exit after one pass       (default: false)
  *   SEND_MAX_BALANCE           — true = sweep full balance, false = use CUSTOM_AMOUNT
  *   CUSTOM_AMOUNT              — fixed amount to send per account (when SEND_MAX_BALANCE=false)
+ *   SEND_FROM_MAIN_TO_ALTS     — true = send from main to every sub-account
  *
  * Usage:
  *   pnpm run auto:token-transfer
@@ -34,6 +36,8 @@ async function main() {
       config.tokenSymbol,
       config.sendMaxBalance,
       config.customAmount,
+      config.sendFromMainToAlts,
+      config.mainAccount,
     )
 
     const runOnce = config.runOnce || settings.runOnce

@@ -59,7 +59,7 @@ Open [http://localhost:3000](http://localhost:3000).
 │   ├── quest-history-modal.tsx           # Per-account quest history log
 │   ├── battle-modal.tsx                  # Manual battle target selection
 │   ├── upgrade-stat-modal.tsx            # Upgrade DMG / DEF / ENG stats
-│   ├── stake-scrap-modal.tsx             # Stake SCRAP via Hive Engine
+│   ├── stake-scrap-modal.tsx             # Stake SCRAP via HiveDEX
 │   ├── contribute-favor-modal.tsx        # Burn SCRAP for Favor
 │   ├── send-hive-modal.tsx               # HIVE transfer via Keychain
 │   ├── sell-relic-modal.tsx              # List a single relic type
@@ -96,7 +96,7 @@ Open [http://localhost:3000](http://localhost:3000).
 │   │   ├── quest-start/action.ts         # Quest start SCRAP burn
 │   │   ├── sell-all-relics/action.ts     # Batch tm_create listings
 │   │   ├── sell-relic/action.ts          # Single tm_create listing
-│   │   ├── stake-scrap/action.ts         # Hive Engine SCRAP stake
+│   │   ├── stake-scrap/action.ts         # HiveDEX SCRAP stake
 │   │   ├── transfer-hive/action.ts       # requestTransfer HIVE
 │   │   └── upgrade-stat/action.ts        # Burn SCRAP to upgrade stat
 │   │
@@ -112,6 +112,9 @@ Open [http://localhost:3000](http://localhost:3000).
 │       ├── hive-client.ts                # dhive client factory
 │       ├── api/terracore.ts              # Terracore REST API fetchers
 │       └── events/types.ts               # Typed SSE event discriminated unions
+└── server/
+    └── automation/
+        └── auto-stake/                   # One-pass SCRAP staking automation
 ```
 
 ---
@@ -133,7 +136,7 @@ The main dashboard (`/`) tracks multiple Terracore accounts simultaneously. All 
 |---|---|
 | Level, XP | Terracore API `/player/:username` |
 | DMG, DEF, ENG | Terracore player stats |
-| SCRAP (liquid + staked) | Terracore + Hive Engine |
+| SCRAP (liquid + staked) | Terracore + HiveDEX |
 | FAVOR, LUCK, DODGE, HP | Terracore player stats |
 | RC % | Hive API (batch-fetched via Show RCs) |
 | HIVE balance | Hive API |
@@ -144,10 +147,10 @@ The main dashboard (`/`) tracks multiple Terracore accounts simultaneously. All 
 |---|---|---|
 | Claim SCRAP | `requestCustomJson` id=`terracore_claim` | Posting |
 | Battle targets (up to 5) | `requestCustomJson` id=`terracore_battle` | Posting |
-| Upgrade DMG / DEF / ENG | `requestCustomJson` id=`ssc-mainnet-hive` (burn SCRAP) | Active |
-| Stake SCRAP | `requestCustomJson` id=`ssc-mainnet-hive` (stake) | Active |
-| Burn SCRAP for Favor | `requestCustomJson` id=`ssc-mainnet-hive` (transfer to null) | Active |
-| Start quest | `requestCustomJson` id=`ssc-mainnet-hive` (burn SCRAP) | Active |
+| Upgrade DMG / DEF / ENG | `requestCustomJson` id=`hivedex` (`token.burn`) | Active |
+| Stake SCRAP | `requestCustomJson` id=`hivedex` (`token.stake`) | Active |
+| Burn SCRAP for Favor | `requestCustomJson` id=`hivedex` (`token.burn`) | Active |
+| Start quest | `requestCustomJson` id=`hivedex` (`token.burn`) | Active |
 | Collect quest | `requestCustomJson` id=`terracore_quest_collect` | Posting |
 | Sell relic (single type) | `requestCustomJson` id=`ssc-mainnet-hive` (`tm_create`) | Active |
 | Sell all relics | `requestBroadcast` (multiple `tm_create` ops) | Active |
@@ -155,6 +158,11 @@ The main dashboard (`/`) tracks multiple Terracore accounts simultaneously. All 
 | Mass-buy relics | `requestBroadcast` (multiple transfers) | Active |
 | Send HIVE | `requestTransfer` | Active |
 | Delegate RC | `requestCustomJson` id=`rc` | Posting |
+
+SCRAP and FLUX token operations use HiveDEX custom JSON (`id: "hivedex"`). Their token
+amounts are precision-8 raw integer strings; the transaction builders convert from
+human-readable token amounts. SCRAP unstaking retains its 28-day cooldown and releases
+the full amount at the end of the cooldown.
 
 ### Stat upgrade cost formula
 
@@ -166,6 +174,12 @@ currentLevel (engineering) = player.engineering
 ```
 
 Memo format: `terracore_<stat>-<random_hash>` (e.g. `terracore_damage-vpyn1lzzfyil27mtptm5l`)
+
+### Auto Stake (`pnpm auto:stake`)
+
+For each configured account, stakes only the SCRAP needed to reach the configured target staked balance. Accounts already at or above the target are skipped. Accounts without enough liquid SCRAP are reported and skipped without staking a partial amount.
+
+Configure `targetStakedScrap` and explicitly set `enabled: true` in `server/automation/auto-stake/config/settings.ts` before running. The automation makes one pass and uses each account's active key; it does not continuously stake future deposits.
 
 ### Quests
 
@@ -244,7 +258,7 @@ All scripts run server-side. The browser POSTs a config payload to an API route,
 
 Sweeps a token balance from every decrypted account to a single recipient.
 
-**Supports:** HIVE, HBD (native transfers), and any Hive Engine token including SCRAP.
+**Supports:** HIVE/HBD native transfers, HiveDEX SCRAP/FLUX, and other Hive Engine tokens.
 
 | Option | Description |
 |---|---|
@@ -284,7 +298,7 @@ Collects completed quests and optionally starts new ones for each account.
 | Collect ready quests | On | Broadcast `terracore_quest_collect` for completed quests |
 | Start available quests | Off | Burn SCRAP to start quests the account can do |
 
-**Quest start uses active key** (Hive Engine SCRAP burn). **Quest collect uses posting key.**
+**Quest start uses active key** (HiveDEX SCRAP burn). **Quest collect uses posting key.**
 
 **Flow:** Decrypt → Fetch quest board → Fetch active quests per account → Collect/start
 

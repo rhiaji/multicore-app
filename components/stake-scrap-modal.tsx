@@ -146,7 +146,7 @@ export function StakeScrapModal({
         <div className="px-5 py-4 flex flex-col gap-4">
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             Stake SCRAP to increase your Stash size and your Dodge skill. The unstaking process
-            takes 4 weeks with 25% of the tokens unlocked every week.
+            has a 28-day cooldown, with the full amount unlocking at the end.
           </p>
 
           {/* Amount input */}
@@ -169,7 +169,7 @@ export function StakeScrapModal({
               </button>
             </div>
             <p className="text-[10px] text-right text-muted-foreground">
-              Hive Engine Balance:{" "}
+              HiveDEX Balance:{" "}
               <button
                 onClick={handleMax}
                 className="text-[--color-ready] font-mono font-bold hover:underline"

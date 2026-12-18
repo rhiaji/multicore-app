@@ -14,7 +14,7 @@ export interface BotSettings {
     enabled: boolean
     /** Amount of SCRAP to leave in each sub-account (not swept). */
     scrapAllowance: number
-    /** Memo attached to the HE token transfer. */
+    /** Memo attached to the HiveDEX token transfer. */
     memo: string
   }
   delays: {
@@ -28,7 +28,7 @@ export interface BotSettings {
     retryDelay: number
     /**
      * How long to wait after a successful claim before reading the
-     * Hive Engine SCRAP balance. Allows the mint to propagate on-chain.
+     * HiveDEX SCRAP balance. Allows the mint to propagate on-chain.
      * Target: 3 000 ms.
      */
     claimPropagation: number

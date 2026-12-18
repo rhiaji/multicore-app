@@ -9,6 +9,12 @@
 import { Client, PrivateKey } from "@hiveio/dhive"
 import { makeClientRelaxed }  from "@/lib/shared/hive-client"
 import type { TransferEvent } from "@/lib/shared/events/types"
+import {
+  buildHiveDexCustomJson,
+  buildTokenTransferPayload,
+  getHiveDexTokenBalances,
+  HIVEDEX_MIGRATED_TOKENS,
+} from "@/lib/hivedex"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -136,6 +142,24 @@ async function broadcastHiveEngineTransfer(
   return tx.id
 }
 
+async function broadcastHiveDexTransfer(
+  client: Client,
+  from: string,
+  activeKey: string,
+  to: string,
+  amount: number,
+  symbol: string,
+  memo: string,
+): Promise<string> {
+  const operation = buildHiveDexCustomJson(
+    from,
+    buildTokenTransferPayload(symbol, to, amount, memo),
+  )
+  const key = PrivateKey.fromString(activeKey)
+  const tx = await client.broadcast.sendOperations([operation as any], key)
+  return tx.id
+}
+
 function isNativeToken(symbol: string): boolean {
   return symbol === "HIVE" || symbol === "HBD"
 }
@@ -191,7 +215,13 @@ export async function* runTransfer(
       type:    "step",
       step:    "balances",
       status:  "running",
-      message: `Fetching ${symbol} balances (${isNativeToken(symbol) ? "native" : "Hive Engine"})...`,
+      message: `Fetching ${symbol} balances (${
+        isNativeToken(symbol)
+          ? "native Hive"
+          : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+            ? "HiveDEX"
+            : "Hive Engine"
+      })...`,
     }
 
     const usernames = accounts.map((a) => a.username)
@@ -200,7 +230,9 @@ export async function* runTransfer(
       assertNotAborted(signal)
       balanceMap = isNativeToken(symbol)
         ? await getNativeBalances(client, usernames, symbol)
-        : await getHiveEngineBalances(usernames, symbol)
+        : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+          ? await getHiveDexTokenBalances(usernames, symbol)
+          : await getHiveEngineBalances(usernames, symbol)
     } catch (err) {
       if ((err as DOMException)?.name === "AbortError") throw err
       // leave balanceMap empty — each account will show error below
@@ -269,7 +301,9 @@ export async function* runTransfer(
         assertNotAborted(signal)
         const txId = isNativeToken(symbol)
           ? await broadcastNativeTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
-          : await broadcastHiveEngineTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
+          : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+            ? await broadcastHiveDexTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
+            : await broadcastHiveEngineTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
 
         yield {
           type:    "transfer",

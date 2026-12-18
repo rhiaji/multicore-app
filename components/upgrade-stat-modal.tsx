@@ -110,7 +110,7 @@ export function UpgradeStatModal({
             <span className="text-foreground font-mono font-bold">level²</span> SCRAP per upgrade.
           </p>
 
-          {/* Hive Engine balance */}
+          {/* HiveDEX balance */}
           <div className="text-right text-[11px] text-muted-foreground">
             Liquid SCRAP:{" "}
             <span className="font-mono font-bold text-[--color-amber]">

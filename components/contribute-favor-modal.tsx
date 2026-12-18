@@ -143,7 +143,7 @@ export function ContributeFavorModal({
               </button>
             </div>
             <p className="text-[10px] text-right text-muted-foreground">
-              Hive Engine Balance:{" "}
+              HiveDEX Balance:{" "}
               <button
                 onClick={handleMax}
                 className="text-[--color-ready] font-mono font-bold hover:underline"

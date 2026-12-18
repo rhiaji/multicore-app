@@ -1,7 +1,7 @@
 import type { AccountWithKeys } from "../../../shared/lib/encryption"
 import {
   getAllQuestInfo,
-  getHiveEngineScrapBalance,
+  getHiveDexScrapBalance,
   type TerracoreQuest,
   type QuestBoardSlot,
   type TerracorePlayer,
@@ -105,7 +105,7 @@ export class AccountAutomationService {
       }
 
       // Start every available quest — no per-cycle cap. As long as a board
-      // slot is available to start, start it. But first filter by HE SCRAP balance.
+      // slot is available to start, start it. But first filter by HiveDEX SCRAP balance.
       const affordableQuests = await this.filterQuestsByBalance(account, available, player)
       for (const slot of affordableQuests) {
         const ok = await this.startQuest(account, slot)
@@ -129,7 +129,7 @@ export class AccountAutomationService {
   }
 
   /**
-   * Fetch HE SCRAP balance and validate all available quests have sufficient funds.
+   * Fetch HiveDEX SCRAP balance and validate all available quests have sufficient funds.
    * Returns filtered list of quests that can actually be started.
    * Logs warnings for quests skipped due to insufficient balance.
    */
@@ -141,9 +141,9 @@ export class AccountAutomationService {
     if (available.length === 0) return []
 
     try {
-      const heBalance = await getHiveEngineScrapBalance(account.username)
+      const heBalance = await getHiveDexScrapBalance(account.username)
       logInfo(
-        `[quest validation] ${account.username} — HE balance: ${heBalance.toFixed(3)} SCRAP`,
+        `[quest validation] ${account.username} — HiveDEX balance: ${heBalance.toFixed(3)} SCRAP`,
       )
 
       const affordable = available.filter((slot) => {
@@ -159,7 +159,7 @@ export class AccountAutomationService {
 
       return affordable
     } catch (err) {
-      logError(`Failed to fetch HE balance for ${account.username}: ${err instanceof Error ? err.message : String(err)}`)
+      logError(`Failed to fetch HiveDEX balance for ${account.username}: ${err instanceof Error ? err.message : String(err)}`)
       // On error, return empty to avoid starting quests with unknown balance
       return []
     }

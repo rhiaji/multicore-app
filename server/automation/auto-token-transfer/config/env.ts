@@ -11,10 +11,14 @@ dotenv.config()
 export type AccountConfig = AccountWithKeys
 
 export interface TokenTransferConfig {
-  /** All sub-accounts that will send tokens to the main account. */
+  /** All sub-accounts used as senders or recipients. */
   senders:        AccountConfig[]
-  /** Main account username — receives every sweep (TERRACORE_ACCOUNT_MAIN). */
+  /** Main account username (TERRACORE_ACCOUNT_MAIN). */
   recipient:      string
+  /** Main account with its active key, required when sending to sub-accounts. */
+  mainAccount:    AccountConfig | null
+  /** When true, the main account sends to every sub-account. */
+  sendFromMainToAlts: boolean
   /** Token symbol — overrides settings.tokenSymbol when set. */
   tokenSymbol:    string
   pollInterval:   number
@@ -38,7 +42,7 @@ export function loadConfig(): TokenTransferConfig {
   const recipient = process.env.TERRACORE_ACCOUNT_MAIN?.trim() ?? ""
   if (!recipient) {
     throw new Error(
-      "TERRACORE_ACCOUNT_MAIN must be set — it is the main account that receives all sweeps.",
+      "TERRACORE_ACCOUNT_MAIN must be set — it identifies the main account.",
     )
   }
 
@@ -59,9 +63,23 @@ export function loadConfig(): TokenTransferConfig {
     )
   }
 
+  const mainAccount = allAccounts.find((a) => a.username === recipient) ?? null
+  const sendFromMainToAlts = process.env.SEND_FROM_MAIN_TO_ALTS !== undefined
+    ? process.env.SEND_FROM_MAIN_TO_ALTS === "true"
+    : settings.sendFromMainToAlts
+
+  if (sendFromMainToAlts && !mainAccount?.active_key) {
+    throw new Error(
+      `The main account "@${recipient}" must be included in TERRACORE_ACCOUNTS / ` +
+      `TERRACORE_ACCOUNTS_ENC with an active key when SEND_FROM_MAIN_TO_ALTS is enabled.`,
+    )
+  }
+
   return {
     senders,
     recipient,
+    mainAccount,
+    sendFromMainToAlts,
     tokenSymbol,
     pollInterval:   parseInt(process.env.POLL_INTERVAL || "60000", 10),
     beaconUrl:      process.env.BEACON_URL || BEACON_URL,

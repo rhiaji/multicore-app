@@ -212,7 +212,7 @@ export function QuestDetailModal({ open, onClose, quest, player, username, activ
         },
       )
     } else if (!effectiveActive) {
-      // Start the quest — burn SCRAP via Hive Engine token transfer
+      // Start the quest — burn SCRAP via HiveDEX
       const scrCost = ("scrap_cost" in quest ? quest.scrap_cost : 0)
 
       questStart(

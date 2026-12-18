@@ -43,8 +43,8 @@ export interface PlayerData {
   engineering: number
   experience: number
   level: number
-  hiveEngineScrap: number
-  hiveEngineStake: number
+  hiveDexScrap: number
+  hiveDexStake: number
   maxAttacks: number
   attacks: number
   claims: number

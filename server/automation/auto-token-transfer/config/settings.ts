@@ -2,89 +2,97 @@
 // Controls per-cycle transfer behaviour.
 
 export interface TokenTransferSettings {
-  /**
-   * Token symbol to sweep.  HIVE / HBD are native; anything else is treated
-   * as a Hive Engine token (ssc-mainnet-hive custom_json).
-   *
-   * Can be overridden at runtime via the TOKEN_SYMBOL env var.
-   */
-  tokenSymbol: string
+	/**
+	 * When true, the main account sends tokens to every sub-account.
+	 * When false, sub-accounts send tokens to the main account.
+	 *
+	 * Can be overridden via SEND_FROM_MAIN_TO_ALTS=true|false env var.
+	 */
+	sendFromMainToAlts: boolean
 
-  /**
-   * When true  → send the full available balance (balance − allowance).
-   * When false → send exactly customAmount per account.
-   *
-   * Can be overridden via SEND_MAX_BALANCE=true|false env var.
-   */
-  sendMaxBalance: boolean
+	/**
+	 * Token symbol to transfer. HIVE / HBD are native; SCRAP / FLUX use HiveDEX;
+	 * other custom tokens continue to use Hive Engine.
+	 *
+	 * Can be overridden at runtime via the TOKEN_SYMBOL env var.
+	 */
+	tokenSymbol: string
 
-  /**
-   * Fixed amount to send per account when sendMaxBalance is false.
-   * Accounts whose balance is below this amount are skipped.
-   *
-   * Can be overridden via CUSTOM_AMOUNT env var.
-   */
-  customAmount: number
+	/**
+	 * When true, send the full available balance (minus allowance), split evenly
+	 * among sub-accounts when sendFromMainToAlts is true.
+	 * When false, send exactly customAmount per account.
+	 *
+	 * Can be overridden via SEND_MAX_BALANCE=true|false env var.
+	 */
+	sendMaxBalance: boolean
 
-  /**
-   * Amount to leave in each sub-account after sweeping (only applies when
-   * sendMaxBalance is true).
-   * Swept amount = balance − allowance.
-   * Set to 0 to sweep the full balance.
-   */
-  allowance: number
+	/**
+	 * Fixed amount to send per account when sendMaxBalance is false.
+	 * Accounts whose balance is below this amount are skipped.
+	 *
+	 * Can be overridden via CUSTOM_AMOUNT env var.
+	 */
+	customAmount: number
 
-  /**
-   * Memo attached to every transfer.
-   * Supports the placeholder {username} which is replaced with the
-   * sending account's username at runtime.
-   */
-  memo: string
+	/**
+	 * Amount to leave in the sending account when sendMaxBalance is true.
+	 * Set to 0 to use the full available balance.
+	 */
+	allowance: number
 
-  delays: {
-    /** ms to wait between individual transfer broadcasts. */
-    betweenTransfers: number
-    /** ms between accounts in one loop pass. */
-    betweenAccounts: number
-    /** ms between full loop cycles (overridden by POLL_INTERVAL env var). */
-    betweenLoops: number
-    /** ms before a retry attempt, multiplied by attempt number. */
-    retryDelay: number
-  }
+	/**
+	 * Memo attached to every transfer.
+	 * Supports the placeholder {username} which is replaced with the
+	 * sending account's username at runtime.
+	 */
+	memo: string
 
-  retry: {
-    /** Max broadcast retry attempts per account before giving up. */
-    maxAttempts: number
-  }
+	delays: {
+		/** ms to wait between individual transfer broadcasts. */
+		betweenTransfers: number
+		/** ms between accounts in one loop pass. */
+		betweenAccounts: number
+		/** ms between full loop cycles (overridden by POLL_INTERVAL env var). */
+		betweenLoops: number
+		/** ms before a retry attempt, multiplied by attempt number. */
+		retryDelay: number
+	}
 
-  /**
-   * When true the bot runs once and exits (useful for cron-driven deploys).
-   * When false it loops continuously.
-   *
-   * Can be overridden via RUN_ONCE=true env var.
-   */
-  runOnce: boolean
+	retry: {
+		/** Max broadcast retry attempts per account before giving up. */
+		maxAttempts: number
+	}
+
+	/**
+	 * When true the bot runs once and exits (useful for cron-driven deploys).
+	 * When false it loops continuously.
+	 *
+	 * Can be overridden via RUN_ONCE=true env var.
+	 */
+	runOnce: boolean
 }
 
 const settings: TokenTransferSettings = {
-  tokenSymbol: "HIVE",
-  sendMaxBalance: true,
-  customAmount: 0,
-  allowance: 0,
-  memo: "Multicore bot token transfer consolidation",
+	sendFromMainToAlts: false,
+	tokenSymbol: 'HIVE',
+	sendMaxBalance: true,
+	customAmount: 0,
+	allowance: 0,
+	memo: 'Multicore bot token transfer',
 
-  delays: {
-    betweenTransfers: 1_500,
-    betweenAccounts: 2_000,
-    betweenLoops: 60_000,
-    retryDelay: 1_500,
-  },
+	delays: {
+		betweenTransfers: 1_500,
+		betweenAccounts: 2_000,
+		betweenLoops: 60_000,
+		retryDelay: 1_500,
+	},
 
-  retry: {
-    maxAttempts: 3,
-  },
+	retry: {
+		maxAttempts: 3,
+	},
 
-  runOnce: false,
+	runOnce: true,
 }
 
 export default settings

@@ -57,7 +57,7 @@ export interface BotSettings {
     retryDelay: number
     /**
      * How long to wait (ms) after a successful claim before reading the
-     * Hive Engine SCRAP balance. Allows the mint to propagate on-chain.
+     * HiveDEX SCRAP balance. Allows the mint to propagate on-chain.
      * Target: 3 000 ms. Defaults to 3 000 ms if omitted.
      */
     claimPropagation?: number

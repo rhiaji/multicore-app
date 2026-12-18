@@ -10,11 +10,18 @@
  *   pnpm run script:token-transfer HIVE  dustin0623
  *   pnpm run script:token-transfer HBD   dustin0623
  *   pnpm run script:token-transfer SCRAP dustin0623
+ *   pnpm run script:token-transfer FLUX  dustin0623
  */
 
 import { Client, PrivateKey } from "@hiveio/dhive"
 import { loadAccounts }       from "../shared/config/env"
 import { buildHiveClient }    from "../shared/config/node-selector"
+import {
+  buildHiveDexCustomJson,
+  buildTokenTransferPayload,
+  getHiveDexTokenBalance,
+  HIVEDEX_MIGRATED_TOKENS,
+} from "../../lib/hivedex"
 
 // ── CLI args ──────────────────────────────────────────────────────────────────
 
@@ -59,9 +66,9 @@ async function getHiveEngineBalance(username: string, symbol: string): Promise<n
 }
 
 async function getBalance(client: Client, username: string, symbol: string): Promise<number> {
-  return NATIVE_TOKENS.has(symbol)
-    ? getNativeBalance(client, username, symbol)
-    : getHiveEngineBalance(username, symbol)
+  if (NATIVE_TOKENS.has(symbol)) return getNativeBalance(client, username, symbol)
+  if (HIVEDEX_MIGRATED_TOKENS.has(symbol)) return getHiveDexTokenBalance(username, symbol)
+  return getHiveEngineBalance(username, symbol)
 }
 
 // ── Broadcast ─────────────────────────────────────────────────────────────────
@@ -85,19 +92,21 @@ async function broadcastTransfer(
     return tx.id
   }
 
-  const op: [string, Record<string, unknown>] = [
-    "custom_json",
-    {
-      required_auths:         [from],
-      required_posting_auths: [],
-      id:                     "ssc-mainnet-hive",
-      json: JSON.stringify({
-        contractName:    "tokens",
-        contractAction:  "transfer",
-        contractPayload: { symbol, to, quantity: amount.toFixed(8), memo: "" },
-      }),
-    },
-  ]
+  const op = HIVEDEX_MIGRATED_TOKENS.has(symbol)
+    ? buildHiveDexCustomJson(from, buildTokenTransferPayload(symbol, to, amount))
+    : [
+        "custom_json",
+        {
+          required_auths: [from],
+          required_posting_auths: [],
+          id: "ssc-mainnet-hive",
+          json: JSON.stringify({
+            contractName: "tokens",
+            contractAction: "transfer",
+            contractPayload: { symbol, to, quantity: amount.toFixed(8), memo: "" },
+          }),
+        },
+      ] as [string, Record<string, unknown>]
   const tx = await client.broadcast.sendOperations([op as any], key)
   return tx.id
 }

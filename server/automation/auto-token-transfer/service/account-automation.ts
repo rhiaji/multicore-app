@@ -12,6 +12,10 @@ import {
   logProgress,
   type LoopStats,
 } from "../../../shared/lib/logger"
+import {
+  getHiveDexTokenBalance,
+  HIVEDEX_MIGRATED_TOKENS,
+} from "../../../../lib/hivedex"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -56,7 +60,7 @@ async function getHiveEngineBalance(username: string, symbol: string): Promise<n
     body:    JSON.stringify(body),
   })
   if (!res.ok) throw new Error(`Hive Engine API error: ${res.status}`)
-  const json = await res.json()
+  const json = await res.json() as { result?: { balance: string }[] }
   const rows: { balance: string }[] = json?.result ?? []
   return rows.length ? parseFloat(rows[0].balance) || 0 : 0
 }
@@ -68,6 +72,8 @@ type TransferResult = "transferred" | "skipped" | "error"
 export class AccountAutomationService {
   private senders:        AccountConfig[]
   private recipient:      string
+  private mainAccount:    AccountConfig | null
+  private sendFromMainToAlts: boolean
   private symbol:         string
   private blockchain:     BlockchainService
   /** Resolved send-max flag: env override wins, then falls back to settings. */
@@ -81,9 +87,13 @@ export class AccountAutomationService {
     tokenSymbol:    string,
     sendMaxBalance: boolean | null = null,
     customAmount:   number | null  = null,
+    sendFromMainToAlts: boolean = settings.sendFromMainToAlts,
+    mainAccount:    AccountConfig | null = null,
   ) {
     this.senders        = senders
     this.recipient      = recipient
+    this.mainAccount    = mainAccount
+    this.sendFromMainToAlts = sendFromMainToAlts
     this.symbol         = tokenSymbol.toUpperCase()
     this.blockchain     = new BlockchainService()
     this.sendMaxBalance = sendMaxBalance ?? settings.sendMaxBalance
@@ -103,6 +113,10 @@ export class AccountAutomationService {
       total:       this.senders.length,
     }
 
+    if (this.sendFromMainToAlts) {
+      return this.runMainToAlts(stats)
+    }
+
     for (let i = 0; i < this.senders.length; i++) {
       logProgress(i + 1, this.senders.length, this.senders[i].username)
       const result = await this.processAccount(this.senders[i], 1, i + 1, this.senders.length)
@@ -119,9 +133,7 @@ export class AccountAutomationService {
   async runAndExit(): Promise<void> {
     logHeader("TOKEN TRANSFER BOT  —  single pass")
     logInfo(`Token     : ${this.symbol}`)
-    logInfo(`Recipient : @${this.recipient}`)
-    logInfo(`Mode      : ${this.sendMaxBalance ? "max balance" : `fixed ${this.customAmount} ${this.symbol}`}`)
-    logInfo(`Senders   : ${this.senders.length}`)
+    this.logTransferPlan()
     await this.blockchain.initialize()
     const stats = await this.runOnce()
     logSummary("SUMMARY", {
@@ -135,9 +147,7 @@ export class AccountAutomationService {
   async runContinuous(intervalMs: number): Promise<never> {
     logHeader("TOKEN TRANSFER BOT")
     logInfo(`Token     : ${this.symbol}`)
-    logInfo(`Recipient : @${this.recipient}`)
-    logInfo(`Mode      : ${this.sendMaxBalance ? "max balance" : `fixed ${this.customAmount} ${this.symbol}`}`)
-    logInfo(`Senders   : ${this.senders.length}`)
+    this.logTransferPlan()
 
     // Resolve best Hive node via PeakD beacon before the first loop.
     await this.blockchain.initialize()
@@ -146,7 +156,10 @@ export class AccountAutomationService {
 
     while (true) {
       loopCount++
-      logHeader(`LOOP #${loopCount}  —  ${this.symbol} → @${this.recipient}`)
+      const direction = this.sendFromMainToAlts
+        ? `@${this.recipient} → sub-accounts`
+        : `sub-accounts → @${this.recipient}`
+      logHeader(`LOOP #${loopCount}  —  ${this.symbol}  ${direction}`)
 
       const stats = await this.runOnce()
       logSummary("LOOP SUMMARY", {
@@ -164,28 +177,123 @@ export class AccountAutomationService {
 
   // ── Per-account logic ──────────────────────────────────────────────────────
 
+  private logTransferPlan(): void {
+    logInfo(
+      `Direction : ${this.sendFromMainToAlts
+        ? `@${this.recipient} → sub-accounts`
+        : `sub-accounts → @${this.recipient}`}`,
+    )
+    logInfo(
+      `Mode      : ${this.sendMaxBalance
+        ? (this.sendFromMainToAlts ? "even split" : "max balance")
+        : `fixed ${this.customAmount} ${this.symbol}`}`,
+    )
+    logInfo(`Accounts  : ${this.senders.length}`)
+  }
+
+  private async runMainToAlts(stats: LoopStats): Promise<LoopStats> {
+    const mainAccount = this.mainAccount
+    if (!mainAccount) {
+      logError("Main account is unavailable — cannot send tokens to sub-accounts")
+      stats.errors = this.senders.length
+      return stats
+    }
+
+    let sendAmount = this.customAmount
+    if (this.sendMaxBalance) {
+      let balance: number
+      try {
+        balance = await this.getBalance(mainAccount.username)
+      } catch (err) {
+        logError(
+          `Unable to read main account balance: ${err instanceof Error ? err.message : String(err)}`,
+        )
+        stats.errors = this.senders.length
+        return stats
+      }
+
+      const availableBalance = balance - settings.allowance
+      const decimals = NATIVE_TOKENS.has(this.symbol) ? 3 : 8
+      const precision = 10 ** decimals
+      sendAmount = Math.floor(
+        (availableBalance / this.senders.length) * precision + 1e-8,
+      ) / precision
+
+      if (sendAmount <= 0) {
+        logSkip(
+          `@${mainAccount.username}  balance: ${balance.toFixed(decimals)} ${this.symbol}` +
+          (settings.allowance > 0 ? `  allowance: ${settings.allowance}` : "") +
+          `  → not enough to split across ${this.senders.length} sub-account(s)`,
+        )
+        stats.skipped = this.senders.length
+        return stats
+      }
+    } else if (sendAmount <= 0) {
+      logSkip(`customAmount is 0 or unset — skipping all sub-account transfers`)
+      stats.skipped = this.senders.length
+      return stats
+    }
+
+    for (let i = 0; i < this.senders.length; i++) {
+      const target = this.senders[i]
+      logProgress(i + 1, this.senders.length, target.username)
+      const result = await this.processAccount(
+        mainAccount,
+        1,
+        i + 1,
+        this.senders.length,
+        target.username,
+        sendAmount,
+      )
+      if      (result === "transferred") stats.transferred++
+      else if (result === "skipped")     stats.skipped++
+      else                               stats.errors++
+
+      if (i < this.senders.length - 1) await delay(settings.delays.betweenAccounts)
+    }
+
+    return stats
+  }
+
+  private async getBalance(username: string): Promise<number> {
+    return NATIVE_TOKENS.has(this.symbol)
+      ? getNativeBalance(
+          this.blockchain.getClient(),
+          username,
+          this.symbol as "HIVE" | "HBD",
+        )
+      : HIVEDEX_MIGRATED_TOKENS.has(this.symbol)
+        ? getHiveDexTokenBalance(username, this.symbol)
+        : getHiveEngineBalance(username, this.symbol)
+  }
+
   private async processAccount(
     account: AccountConfig,
     attempt: number,
     index:   number,
     total:   number,
+    recipient = this.recipient,
+    amountOverride: number | null = null,
   ): Promise<TransferResult> {
     const { username, active_key } = account
 
     try {
       // ── Fetch balance ────────────────────────────────────────────────────
-      const balance = NATIVE_TOKENS.has(this.symbol)
-        ? await getNativeBalance(
-            this.blockchain.getClient(),
-            username,
-            this.symbol as "HIVE" | "HBD",
-          )
-        : await getHiveEngineBalance(username, this.symbol)
+      const balance = await this.getBalance(username)
 
       // ── Compute send amount ──────────────────────────────────────────────
       let sendAmount: number
 
-      if (this.sendMaxBalance) {
+      if (amountOverride !== null) {
+        sendAmount = amountOverride
+        if (balance < sendAmount) {
+          logSkip(
+            `@${username}  balance: ${balance.toFixed(3)} ${this.symbol}` +
+            `  < transfer amount: ${sendAmount}  → skip @${recipient}`,
+          )
+          return "skipped"
+        }
+      } else if (this.sendMaxBalance) {
         // Sweep mode: send everything minus the dust allowance.
         sendAmount = balance - settings.allowance
         if (sendAmount <= 0) {
@@ -213,7 +321,7 @@ export class AccountAutomationService {
       }
 
       // ── Guard: self-transfer ─────────────────────────────────────────────
-      if (username === this.recipient) {
+      if (username === recipient) {
         logSkip(`@${username} is the recipient — skipping self-transfer`)
         return "skipped"
       }
@@ -221,8 +329,10 @@ export class AccountAutomationService {
       const memo = settings.memo.replace("{username}", username)
       logInfo(
         `Sending ${sendAmount.toFixed(3)} ${this.symbol}` +
-        `  @${username} → @${this.recipient}` +
-        (this.sendMaxBalance ? "  [max balance]" : "  [fixed amount]"),
+        `  @${username} → @${recipient}` +
+        (amountOverride !== null
+          ? `  [${this.sendMaxBalance ? "even split" : "fixed amount"}]`
+          : (this.sendMaxBalance ? "  [max balance]" : "  [fixed amount]")),
       )
 
       // ── Broadcast ────────────────────────────────────────────────────────
@@ -230,16 +340,25 @@ export class AccountAutomationService {
         await this.blockchain.transferNative(
           username,
           active_key,
-          this.recipient,
+          recipient,
           sendAmount,
           this.symbol as "HIVE" | "HBD",
+          memo,
+        )
+      } else if (HIVEDEX_MIGRATED_TOKENS.has(this.symbol)) {
+        await this.blockchain.transferHiveDex(
+          username,
+          active_key,
+          recipient,
+          sendAmount,
+          this.symbol,
           memo,
         )
       } else {
         await this.blockchain.transferHiveEngine(
           username,
           active_key,
-          this.recipient,
+          recipient,
           sendAmount,
           this.symbol,
           memo,
@@ -257,7 +376,7 @@ export class AccountAutomationService {
 
       if (attempt < settings.retry.maxAttempts) {
         await delay(settings.delays.retryDelay * attempt)
-        return this.processAccount(account, attempt + 1, index, total)
+        return this.processAccount(account, attempt + 1, index, total, recipient, amountOverride)
       }
 
       logError(`Max retries reached for @${username}`)

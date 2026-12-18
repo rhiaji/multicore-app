@@ -1,7 +1,8 @@
 // lib/events/contribute-favor/action.ts
-// Burns SCRAP via Hive Engine to gain Favor.
-// id: "ssc-mainnet-hive", contractName: "tokens", contractAction: "transfer"
-// contractPayload: { symbol: "SCRAP", to: "null", quantity: "<amount>", memo: "terracore_contribute-<random_hash>" }
+// Burns SCRAP via HiveDEX to gain Favor.
+// id: "hivedex", payload: { op: "token.burn", symbol: "SCRAP", amount, memo }
+
+import { buildTokenBurnPayload, HIVEDEX_CUSTOM_JSON_ID } from "../../hivedex"
 
 export interface ContributeFavorParams {
   username: string
@@ -26,25 +27,24 @@ export function contributeFavor(
     return
   }
 
-  const quantity = params.amount.toFixed(3)
   const memo = `terracore_contribute-${randomHash()}`
-
-  const json = {
-    contractName: "tokens",
-    contractAction: "transfer",
-    contractPayload: {
-      symbol: "SCRAP",
-      to: "null",
-      quantity,
-      memo,
-    },
+  let payload: ReturnType<typeof buildTokenBurnPayload>
+  try {
+    payload = buildTokenBurnPayload("SCRAP", params.amount, memo)
+  } catch (error) {
+    onResult({
+      success: false,
+      message: error instanceof Error ? error.message : "Invalid SCRAP burn amount.",
+    })
+    return
   }
+  const quantity = params.amount.toFixed(3)
 
   window.hive_keychain.requestCustomJson(
     params.username,
-    "ssc-mainnet-hive",
+    HIVEDEX_CUSTOM_JSON_ID,
     "Active",
-    JSON.stringify(json),
+    JSON.stringify(payload),
     `Burn ${quantity} SCRAP for Favor`,
     (response) => {
       if (response.success) {

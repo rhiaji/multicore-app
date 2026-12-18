@@ -1,6 +1,8 @@
 // lib/events/quest-start/action.ts
-// Keychain: requestCustomJson  id="ssc-mainnet-hive"
-// Starts a Terracore daily quest by burning SCRAP via Hive Engine token transfer.
+// Keychain: requestCustomJson id="hivedex"
+// Starts a Terracore daily quest by burning SCRAP via HiveDEX.
+
+import { buildTokenBurnPayload, HIVEDEX_CUSTOM_JSON_ID } from "../../hivedex"
 
 export interface QuestStartParams {
   username:   string
@@ -25,21 +27,20 @@ export function questStart(
 
   const hash = Math.random().toString(36).slice(2, 22)
   const memo = `terracore_quest_start-${params.questType}-${params.tier}-${hash}`
-
-  const payload = {
-    contractName:    "tokens",
-    contractAction:  "transfer",
-    contractPayload: {
-      symbol:   "SCRAP",
-      to:       "null",
-      quantity: String(params.scrapCost),
-      memo,
-    },
+  let payload: ReturnType<typeof buildTokenBurnPayload>
+  try {
+    payload = buildTokenBurnPayload("SCRAP", params.scrapCost, memo)
+  } catch (error) {
+    onResult({
+      success: false,
+      message: error instanceof Error ? error.message : "Invalid SCRAP quest cost.",
+    })
+    return
   }
 
   window.hive_keychain.requestCustomJson(
     params.username,
-    "ssc-mainnet-hive",
+    HIVEDEX_CUSTOM_JSON_ID,
     "Active",
     JSON.stringify(payload),
     `Start quest: ${params.questName}`,

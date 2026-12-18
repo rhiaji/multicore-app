@@ -11,8 +11,8 @@ const SCRIPTS = [
     href:        "/scripts/token-transfer",
     icon:        <SendHorizonal className="size-5" />,
     title:       "Token Transfer",
-    description: "Decrypt accounts from encrypted config and sweep any Hive or Hive Engine token to a single recipient. Supports MAX or custom amount per account.",
-    tags:        ["HIVE", "HBD", "SCRAP", "any token"],
+    description: "Decrypt accounts from encrypted config and sweep HIVE, HBD, HiveDEX SCRAP/FLUX, or other Hive Engine tokens to a single recipient. Supports MAX or custom amount per account.",
+    tags:        ["HIVE", "HBD", "SCRAP", "FLUX", "any token"],
     steps:       ["Decrypt", "Validate", "Balances", "Broadcast"],
   },
   {

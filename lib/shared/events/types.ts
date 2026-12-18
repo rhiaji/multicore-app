@@ -28,7 +28,7 @@ export type ErrorEvent = {
 
 /**
  * Emitted when an operation is skipped because the account lacks sufficient
- * HE SCRAP balance. Includes the account, what was skipped, and the balance.
+ * HiveDEX SCRAP balance. Includes the account, what was skipped, and the balance.
  */
 export type RcWarningEvent = {
   type:      "rc-warning"

@@ -3,7 +3,7 @@ import settings             from "../config/settings"
 import {
   getAttackTargets,
   getAllQuestInfo,
-  getHiveEngineScrapBalance,
+  getHiveDexScrapBalance,
   type TerracoreQuest,
   type QuestBoardSlot,
   type TerracorePlayer,
@@ -63,8 +63,8 @@ export class AccountAutomationService {
    *   3. Battle (attack)
    *   4. Claim
    *   5. Collect ready quests → start available quests
-   *   6. Check HE SCRAP balance → transfer if above allowance
-   *      (waits 3–5s after a claim before reading HE balance;
+   *   6. Check HiveDEX SCRAP balance → transfer if above allowance
+   *      (waits 3–5s after a claim before reading HiveDEX balance;
    *       skips the wait if no claim was made this cycle)
    */
   async runOnce(): Promise<LoopStats> {
@@ -205,7 +205,7 @@ export class AccountAutomationService {
       }
 
       // Start every available quest — no per-cycle cap. As long as a board
-      // slot is available to start, start it. But first filter by HE SCRAP balance.
+      // slot is available to start, start it. But first filter by HiveDEX SCRAP balance.
       const affordableQuests = await this.filterQuestsByBalance(account, available, player)
       for (const slot of affordableQuests) {
         const ok = await this.startQuest(account, slot)
@@ -213,7 +213,7 @@ export class AccountAutomationService {
         else    result.errors++
       }
 
-      // ── Step 6: Check Hive Engine SCRAP balance and sweep to main account ─────
+      // ── Step 6: Check HiveDEX SCRAP balance and sweep to main account ────────
       if (!settings.transfer.enabled) {
         logInfo(`[transfer] disabled in settings — skipping for ${account.username}`)
       } else if (!this.mainAccount) {
@@ -223,20 +223,20 @@ export class AccountAutomationService {
       } else {
         try {
           // If this account just claimed, wait for the mint to propagate on
-          // Hive Engine before reading the balance (~3 s is enough in practice).
+          // HiveDEX before reading the balance (~3 s is enough in practice).
           // If no claim was made, read the existing balance immediately and still
           // transfer if it exceeds the allowance.
           if (result.claimed > 0) {
             const propagationDelay = settings.delays.claimPropagation ?? 3_000
             logInfo(
-              `Waiting ${propagationDelay / 1_000}s for claim to propagate on Hive Engine...`,
+              `Waiting ${propagationDelay / 1_000}s for claim to propagate on HiveDEX...`,
             )
             await delay(propagationDelay)
           }
 
-          const heBalance = await getHiveEngineScrapBalance(account.username)
+          const heBalance = await getHiveDexScrapBalance(account.username)
           logInfo(
-            `[HE balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
+            `[HiveDEX balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
             ` (allowance: ${settings.transfer.scrapAllowance})`,
           )
 
@@ -284,7 +284,7 @@ export class AccountAutomationService {
   // ── Quest helpers ──────────────────────────────────────────────────────────
 
   /**
-   * Fetch HE SCRAP balance and validate all available quests have sufficient funds.
+   * Fetch HiveDEX SCRAP balance and validate all available quests have sufficient funds.
    * Returns filtered list of quests that can actually be started.
    * Logs warnings for quests skipped due to insufficient balance.
    */
@@ -296,9 +296,9 @@ export class AccountAutomationService {
     if (available.length === 0) return []
 
     try {
-      const heBalance = await getHiveEngineScrapBalance(account.username)
+      const heBalance = await getHiveDexScrapBalance(account.username)
       logInfo(
-        `[quest validation] ${account.username} — HE balance: ${heBalance.toFixed(3)} SCRAP`,
+        `[quest validation] ${account.username} — HiveDEX balance: ${heBalance.toFixed(3)} SCRAP`,
       )
 
       const affordable = available.filter((slot) => {
@@ -314,7 +314,7 @@ export class AccountAutomationService {
 
       return affordable
     } catch (err) {
-      logError(`Failed to fetch HE balance for ${account.username}: ${err instanceof Error ? err.message : String(err)}`)
+      logError(`Failed to fetch HiveDEX balance for ${account.username}: ${err instanceof Error ? err.message : String(err)}`)
       // On error, return empty to avoid starting quests with unknown balance
       return []
     }

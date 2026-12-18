@@ -61,7 +61,7 @@ Author: rhiaji (PeakD: https://peakd.com/@rhiaji)
 │   ├── quest-history-modal.tsx                 # Per-account quest history log
 │   ├── battle-modal.tsx                        # Manual battle target selection
 │   ├── upgrade-stat-modal.tsx                  # Upgrade DMG / DEF / ENG
-│   ├── stake-scrap-modal.tsx                   # Stake SCRAP via Hive Engine
+│   ├── stake-scrap-modal.tsx                   # Stake SCRAP via HiveDEX
 │   ├── contribute-favor-modal.tsx              # Burn SCRAP for Favor
 │   ├── send-hive-modal.tsx                     # HIVE transfer via Keychain
 │   ├── sell-relic-modal.tsx                    # List single relic type
@@ -84,6 +84,7 @@ Author: rhiaji (PeakD: https://peakd.com/@rhiaji)
 │   ├── hive-auth.ts                            # Keychain login / session
 │   ├── encryption.ts                           # AES-256 encrypt/decrypt
 │   ├── quest-utils.ts                          # Quest tier/stat requirements
+│   ├── upgrade-utils.ts                        # Shared upgrade stat levels and costs
 │   ├── utils.ts                                # Tailwind cn() helper
 │   ├── events/                                 # Browser Keychain wrappers
 │   │   ├── battle/action.ts                    # terracore_battle
@@ -120,6 +121,10 @@ Author: rhiaji (PeakD: https://peakd.com/@rhiaji)
     │   ├── auto-quest/
     │   │   ├── index.ts
     │   │   └── config/settings.ts
+    │   ├── auto-upgrade/
+    │   │   ├── index.ts
+    │   │   ├── config/settings.ts
+    │   │   └── service/
     │   ├── auto-token-transfer/
     │   │   ├── index.ts
     │   │   ├── config/settings.ts
@@ -150,6 +155,7 @@ POLL_INTERVAL                # Loop interval ms (default: 60000)
 
 # Runtime overrides for auto-token-transfer only
 TOKEN_SYMBOL                 # Override settings.tokenSymbol
+SEND_FROM_MAIN_TO_ALTS       # true|false — send from main to every sub-account
 SEND_MAX_BALANCE             # true|false — override settings.sendMaxBalance
 CUSTOM_AMOUNT                # Override settings.customAmount
 RUN_ONCE                     # true — run one pass and exit (useful for cron)
@@ -189,7 +195,7 @@ delays: {
   betweenAccounts:  2000,   // ms between accounts
   betweenLoops:     5000,   // ms between full loop cycles
   retryDelay:       1500,   // ms before retry (× attempt number)
-  claimPropagation: 3000,   // ms after claim before reading HE balance
+  claimPropagation: 3000,   // ms after claim before reading HiveDEX balance
 }
 ```
 
@@ -201,7 +207,7 @@ NOTE: Boss fights are NOT automated. Only standard player-vs-player battles.
 File: server/automation/auto-quest/
 
 Collects completed quests and starts new available quests for every account.
-Quest collect uses posting key. Quest start uses active key (SCRAP burn).
+Quest collect uses posting key. Quest start uses active key (HiveDEX SCRAP burn).
 
 Settings (server/automation/auto-quest/config/settings.ts):
 
@@ -222,16 +228,46 @@ retry: {
 
 ---
 
+### pnpm auto:upgrade
+File: server/automation/auto-upgrade/
+
+Upgrades one selected stat by one level per account per cycle until the configured
+target is reached. Accounts without enough liquid SCRAP are retried in later cycles.
+Disabled by default; all configured accounts must have an active key.
+
+Settings (server/automation/auto-upgrade/config/settings.ts):
+
+```ts
+enabled: false,             // Set true after reviewing the upgrade configuration
+upgradeType: "engineering", // "engineering", "damage", or "defense"
+targetLevel: 10,             // Target level (damage/defense levels are raw stat / 10)
+minScrapBalance: 100,
+delays: {
+  betweenAccounts: 2000,
+  betweenLoops:    60000,
+}
+```
+
+The burn uses the same level and cost helpers as the manual upgrade action.
+The main loop re-reads player data and balance before each attempt and does not
+immediately rebroadcast an uncertain failed transaction.
+
+---
+
 ### pnpm auto:token-transfer
 File: server/automation/auto-token-transfer/
 
-Sweeps a token balance from every sub-account to TERRACORE_ACCOUNT_MAIN.
-Supports HIVE, HBD (native), and any Hive Engine token (e.g. SCRAP).
+Transfers a token between sub-accounts and TERRACORE_ACCOUNT_MAIN. When
+sendFromMainToAlts is enabled, max-balance mode splits the main account's available
+balance evenly across all sub-accounts; fixed mode sends customAmount to each one.
+The main account must be present in the encrypted account list with an active key.
+Supports HIVE/HBD (native), HiveDEX SCRAP/FLUX, and other Hive Engine tokens.
 
 Settings (server/automation/auto-token-transfer/config/settings.ts):
 
 ```ts
 tokenSymbol:    "HIVE",  // Token to sweep — HIVE/HBD or HE symbol like SCRAP
+sendFromMainToAlts: false, // true = main sends tokens to every sub-account
 sendMaxBalance: true,    // true = full balance minus allowance
 customAmount:   0,       // Fixed amount when sendMaxBalance is false
 allowance:      0,       // Leave this much behind when sweeping
@@ -246,7 +282,7 @@ retry: { maxAttempts: 3 }
 runOnce: false,          // true = exit after one pass (cron-friendly)
 ```
 
-Runtime env overrides: TOKEN_SYMBOL, SEND_MAX_BALANCE, CUSTOM_AMOUNT, RUN_ONCE
+Runtime env overrides: TOKEN_SYMBOL, SEND_FROM_MAIN_TO_ALTS, SEND_MAX_BALANCE, CUSTOM_AMOUNT, RUN_ONCE
 
 ---
 
@@ -349,10 +385,10 @@ Implementation: lib/encryption.ts (CryptoJS AES-256)
 | Battle               | requestCustomJson      | terracore_battle         | Posting      |
 | Quest collect        | requestCustomJson      | terracore_quest_collect  | Posting      |
 | Delegate RC          | requestCustomJson      | rc                       | Posting      |
-| Upgrade stat         | requestCustomJson      | ssc-mainnet-hive         | Active       |
-| Stake SCRAP          | requestCustomJson      | ssc-mainnet-hive         | Active       |
-| Burn SCRAP (Favor)   | requestCustomJson      | ssc-mainnet-hive         | Active       |
-| Start quest          | requestCustomJson      | ssc-mainnet-hive         | Active       |
+| Upgrade stat         | requestCustomJson      | hivedex (token.burn)     | Active       |
+| Stake SCRAP          | requestCustomJson      | hivedex (token.stake)    | Active       |
+| Burn SCRAP (Favor)   | requestCustomJson      | hivedex (token.burn)     | Active       |
+| Start quest          | requestCustomJson      | hivedex (token.burn)     | Active       |
 | Sell relic (single)  | requestCustomJson      | ssc-mainnet-hive tm_create | Active     |
 | Sell all relics      | requestBroadcast       | ssc-mainnet-hive tm_create | Active     |
 | Buy relic            | requestTransfer        | terracore.market         | Active       |
