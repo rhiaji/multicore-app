@@ -1,5 +1,6 @@
 // Terracore Claim Bot Settings
 // Update these values to control bot behavior
+import type { TokenTransferProtocol } from "../../../../lib/shared/events/types"
 
 export interface BotSettings {
   scrapRequirement: {
@@ -12,6 +13,7 @@ export interface BotSettings {
   transfer: {
     /** Set to true to sweep SCRAP to TERRACORE_ACCOUNT_MAIN after each claim cycle. */
     enabled: boolean
+    protocol: TokenTransferProtocol
     /** Amount of SCRAP to leave in each sub-account (not swept). */
     scrapAllowance: number
     /** Memo attached to the HiveDEX token transfer. */
@@ -52,6 +54,7 @@ const settings: BotSettings = {
   transfer: {
     // Enable SCRAP sweeping to main account after each claim cycle
     enabled: false,
+    protocol: "hivedex",
     // Leave this many SCRAP in each sub-account
     scrapAllowance: 1000,
     memo: "terracore auto-transfer",

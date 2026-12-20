@@ -4,6 +4,7 @@ import { loadAccounts }         from "../../../shared/config/env"
 import { BEACON_URL }           from "../../../shared/config/node-selector"
 import type { AccountWithKeys } from "../../../shared/lib/encryption"
 import settings                 from "./settings"
+import { configuredTransferProtocol } from "../../../shared/api/token-transfer"
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env") })
 dotenv.config()
@@ -21,6 +22,7 @@ export interface TokenTransferConfig {
   sendFromMainToAlts: boolean
   /** Token symbol — overrides settings.tokenSymbol when set. */
   tokenSymbol:    string
+  protocol:       ReturnType<typeof configuredTransferProtocol>
   pollInterval:   number
   beaconUrl:      string
   /** When true, run one pass then exit. */
@@ -81,6 +83,7 @@ export function loadConfig(): TokenTransferConfig {
     mainAccount,
     sendFromMainToAlts,
     tokenSymbol,
+    protocol: configuredTransferProtocol(tokenSymbol, settings.protocol),
     pollInterval:   parseInt(process.env.POLL_INTERVAL || "60000", 10),
     beaconUrl:      process.env.BEACON_URL || BEACON_URL,
     runOnce:        process.env.RUN_ONCE === "true",

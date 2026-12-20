@@ -9,6 +9,7 @@ import {
   type TerracorePlayer,
 } from "../../../shared/api/terracore"
 import { BlockchainService } from "./blockchain"
+import { AutomationTransferReceipts, configuredScrapSweepProtocol, getSidechainTokenBalance } from "../../../shared/api/token-transfer"
 import {
   logHeader,
   logInfo,
@@ -46,6 +47,10 @@ export class AccountAutomationService {
   private accounts:    AccountConfig[]
   private blockchain:  BlockchainService
   private mainAccount: string
+  private protocol = settings.transfer.enabled
+    ? configuredScrapSweepProtocol(settings.transfer.protocol)
+    : settings.transfer.protocol
+  private receipts = new AutomationTransferReceipts()
 
   constructor(accounts: AccountConfig[], mainAccount = "") {
     this.accounts    = accounts
@@ -213,7 +218,7 @@ export class AccountAutomationService {
         else    result.errors++
       }
 
-      // ── Step 6: Check HiveDEX SCRAP balance and sweep to main account ────────
+      // ── Step 6: Check the transfer balance and sweep SCRAP to the main account ──
       if (!settings.transfer.enabled) {
         logInfo(`[transfer] disabled in settings — skipping for ${account.username}`)
       } else if (!this.mainAccount) {
@@ -222,11 +227,17 @@ export class AccountAutomationService {
         logInfo(`[transfer] ${account.username} is the main account — skipping self-transfer`)
       } else {
         try {
+          const previous = await this.receipts.check(account.username, this.mainAccount)
+          if (previous) {
+            if (previous === "confirmed") result.transferred++
+            if (previous === "rejected") result.errors++
+            return result
+          }
           // If this account just claimed, wait for the mint to propagate on
           // HiveDEX before reading the balance (~3 s is enough in practice).
           // If no claim was made, read the existing balance immediately and still
           // transfer if it exceeds the allowance.
-          if (result.claimed > 0) {
+          if (this.protocol === "hivedex" && result.claimed > 0) {
             const propagationDelay = settings.delays.claimPropagation ?? 3_000
             logInfo(
               `Waiting ${propagationDelay / 1_000}s for claim to propagate on HiveDEX...`,
@@ -234,9 +245,9 @@ export class AccountAutomationService {
             await delay(propagationDelay)
           }
 
-          const heBalance = await getHiveDexScrapBalance(account.username)
+          const heBalance = await getSidechainTokenBalance(this.protocol, account.username, "SCRAP")
           logInfo(
-            `[HiveDEX balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
+            `[${this.protocol} balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
             ` (allowance: ${settings.transfer.scrapAllowance})`,
           )
 
@@ -244,14 +255,21 @@ export class AccountAutomationService {
 
           if (sendAmt >= 0.001) {
             logTransfer(account.username, this.mainAccount, sendAmt)
-            await this.blockchain.transferScrap(
+            const txId = await this.blockchain.transferScrap(
               account.username,
               account.active_key,
               this.mainAccount,
               sendAmt,
               settings.transfer.memo,
+              this.protocol,
             )
-            result.transferred++
+            if (this.protocol === "engine") {
+              result.transferred++
+            } else {
+              const status = await this.receipts.wait(account.username, this.mainAccount, txId)
+              if (status === "confirmed") result.transferred++
+              if (status === "rejected") result.errors++
+            }
             await delay(settings.delays.betweenActions)
           } else {
             logWarning(

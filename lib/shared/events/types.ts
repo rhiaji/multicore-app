@@ -257,14 +257,17 @@ export type TransferStepEvent = StepEvent & {
   balances?: Record<string, number>
 }
 
+export type TokenTransferProtocol = "engine" | "hivedex"
+
 export type TransferTransferEvent = {
   type:     "transfer"
   username: string
-  status:   "ok" | "skip" | "error"
+  status:   "ok" | "skip" | "error" | "pending"
   message:  string
   amount:   number
   symbol:   string
   txId?:    string
+  protocol?: TokenTransferProtocol
 }
 
 export type TransferDoneEvent = {
@@ -276,6 +279,7 @@ export type TransferDoneEvent = {
     skipCount:    number
     errorCount:   number
     totalMoved:   number
+    pendingCount: number
   }
 }
 

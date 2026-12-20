@@ -2,8 +2,6 @@
 
 import { useState, useRef, useCallback } from "react"
 import {
-  Play,
-  Square,
   Lock,
   Unlock,
   ChevronRight,
@@ -15,7 +13,6 @@ import {
   KeyRound,
   Zap,
   ClipboardPaste,
-  Settings,
   Swords,
   Users,
   TriangleAlert,
@@ -24,8 +21,9 @@ import {
   ToggleLeft,
   ToggleRight,
 } from "lucide-react"
-import Link from "next/link"
-import { HiveLoginNav } from "@/components/market/hive-login-nav"
+import { AppNav } from "@/components/app-nav"
+import { ScriptHeading } from "@/components/script-heading"
+import { ScriptRunControls } from "@/components/script-run-controls"
 import {
   Sheet,
   SheetContent,
@@ -154,7 +152,6 @@ function Toggle({ value, onChange, disabled }: { value: boolean; onChange: (v: b
 
 export default function AutoClaimBattlePage() {
   // Settings state
-  const [settingsOpen,    setSettingsOpen]    = useState(false)
   const [encryptedConfig, setEncryptedConfig] = useState("")
   const [encryptionKey,   setEncryptionKey]   = useState("")
   const [showKey,         setShowKey]         = useState(false)
@@ -291,52 +288,29 @@ export default function AutoClaimBattlePage() {
   }, [running, encryptedConfig, encryptionKey, config])
 
   const canRun          = !!encryptedConfig && !!encryptionKey && !running
+  const missingInputs = [
+    !encryptedConfig.trim() && "encrypted config",
+    !encryptionKey.trim() && "encryption key",
+  ]
+
   const activeStepIndex = STEP_META.findIndex((s) => steps[s.id].status === "running")
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-mono flex flex-col">
+    <div className="mc-workspace">
+      <AppNav />
+      <main className="mc-main">
+        <ScriptHeading title="Auto Claim & Battle" description="Run SCRAP claims and battles across your configured accounts." />
+        <div className="mc-script-grid">
 
-      {/* Header */}
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm flex-shrink-0">
-        <div className="px-6 h-12 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard" className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest">
-              Dashboard
-            </Link>
-            <span className="text-border">/</span>
-            <Link href="/scripts" className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest">
-              Scripts
-            </Link>
-            <span className="text-border">/</span>
-            <span className="text-[11px] font-semibold text-primary uppercase tracking-widest">
-              Auto Claim &amp; Battle
-            </span>
-          </div>
-          <HiveLoginNav />
-        </div>
-      </header>
-
-      {/* Settings Drawer */}
-      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <SheetContent side="left" className="w-[300px] p-0 flex flex-col font-mono">
-          <SheetHeader className="px-4 pt-4 pb-3 border-b border-border flex-shrink-0">
-            <SheetTitle className="flex items-center gap-2 text-sm font-bold">
-              <Swords className="size-4 text-primary" />
-              Auto Claim &amp; Battle
-            </SheetTitle>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Decrypt multi-account config, attack targets based on your damage stat, then claim SCRAP per account.
-            </p>
-          </SheetHeader>
+      <section className="mc-panel mc-script-setup" aria-labelledby="script-setup">
+          <h2 id="script-setup" className="border-b border-border px-4 py-4 text-base font-semibold">Script setup</h2>
 
           <div className="p-4 space-y-5 flex-1 overflow-y-auto">
 
             {/* Encrypted Config */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Encrypted Config
-                </label>
+                <label htmlFor="script-encrypted-config" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Encrypted Config</label>
                 <button
                   onClick={() => navigator.clipboard.readText().then(setEncryptedConfig).catch(() => {})}
                   className="inline-flex items-center gap-1 text-[9px] text-muted-foreground hover:text-primary transition-colors"
@@ -344,7 +318,7 @@ export default function AutoClaimBattlePage() {
                   <ClipboardPaste className="size-3" /> Paste
                 </button>
               </div>
-              <textarea
+              <textarea id="script-encrypted-config"
                 value={encryptedConfig}
                 onChange={(e) => setEncryptedConfig(e.target.value)}
                 placeholder={'{"accounts":[{"username":"...","encryptedPrivate":"..."}],"version":"1.0"}'}
@@ -357,11 +331,9 @@ export default function AutoClaimBattlePage() {
 
             {/* Encryption Key */}
             <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Encryption Key
-              </label>
+              <label htmlFor="script-encryption-key" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Encryption Key</label>
               <div className="relative">
-                <input
+                <input id="script-encryption-key"
                   type={showKey ? "text" : "password"}
                   value={encryptionKey}
                   onChange={(e) => setEncryptionKey(e.target.value)}
@@ -370,6 +342,7 @@ export default function AutoClaimBattlePage() {
                   className="w-full pr-8 p-2.5 text-[11px] font-mono bg-muted border border-border rounded-lg focus:outline-none focus:border-primary disabled:opacity-50 placeholder:text-muted-foreground/40"
                 />
                 <button
+                  aria-label={showKey ? "Hide encryption key" : "Show encryption key"}
                   onClick={() => setShowKey((v) => !v)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
@@ -475,22 +448,16 @@ export default function AutoClaimBattlePage() {
             {/* Delays and Dry Run removed — defaults are hardcoded in the API route */}
 
           </div>
-        </SheetContent>
-      </Sheet>
+          <ScriptRunControls canRun={canRun} running={running} missingInputs={missingInputs}
+            onRun={handleRun} onStop={handleStop} />
+        </section>
 
-      <div className="flex flex-1 overflow-hidden">
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <section className="mc-panel mc-script-progress min-w-0 overflow-hidden" aria-labelledby="script-progress">
+          <h2 id="script-progress" className="border-b border-border px-4 py-4 text-base font-semibold">Run progress</h2>
           <div className="flex-1 flex flex-col overflow-hidden min-h-0">
 
             {/* Pipeline bar */}
-            <div className="border-b border-border px-4 py-3 flex items-center gap-2 flex-shrink-0 overflow-x-auto">
-              <button
-                onClick={() => setSettingsOpen(true)}
-                className="flex-shrink-0 p-1.5 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors mr-1"
-                aria-label="Open script settings"
-              >
-                <Settings className="size-3.5" />
-              </button>
+            <div className="border-b border-border px-4 py-3 flex items-center gap-2 flex-shrink-0 flex-wrap">
 
               {STEP_META.map((s, i) => (
                 <div key={s.id} className="flex items-center gap-2 flex-shrink-0">
@@ -508,43 +475,17 @@ export default function AutoClaimBattlePage() {
                 </div>
               ))}
 
-              <div className="ml-auto flex items-center gap-2 flex-shrink-0">
-                {running && (
-                  <button
-                    onClick={handleStop}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-destructive/50 text-destructive text-[10px] font-bold uppercase tracking-wider hover:bg-destructive/10 transition-colors"
-                  >
-                    <Square className="size-3.5" /> Stop
-                  </button>
-                )}
-                <button
-                  onClick={handleRun}
-                  disabled={!canRun}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/50 text-primary text-[10px] font-bold uppercase tracking-wider hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={!encryptedConfig ? "Paste config in settings" : !encryptionKey ? "Enter key in settings" : "Run script"}
-                >
-                  {running
-                    ? <><Loader2 className="size-3.5 animate-spin" /> Running</>
-                    : <><Play    className="size-3.5" /> Run</>}
-                </button>
-              </div>
+
             </div>
 
             {/* Content area */}
             <div className="flex-1 overflow-y-auto min-h-0">
               {!running && logs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
+                <div className="flex flex-col items-center justify-center min-h-40 py-6 gap-3 text-muted-foreground">
                   <Swords className="size-8 opacity-20" />
                   <p className="text-[11px] text-center max-w-xs">
-                    Configure your accounts and encryption key in settings, then click Run to auto-attack and claim SCRAP.
+                    Battle and claim results will appear here.
                   </p>
-                  <button
-                    onClick={() => setSettingsOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
-                  >
-                    <Settings className="size-3.5" />
-                    Open Settings
-                  </button>
                 </div>
               ) : (
                 <div className="p-4 space-y-4">
@@ -651,7 +592,7 @@ export default function AutoClaimBattlePage() {
 
                   {/* Accounts right-side Sheet */}
                   <Sheet open={showAccounts} onOpenChange={setShowAccounts}>
-                    <SheetContent side="right" className="w-[520px] p-0 flex flex-col font-mono">
+                    <SheetContent side="right" className="w-[520px] max-w-full p-0 flex flex-col font-mono">
                       <SheetHeader className="px-5 py-3 border-b border-border flex-shrink-0">
                         <SheetTitle className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
                           <Users className="size-4 text-primary" />
@@ -752,7 +693,7 @@ export default function AutoClaimBattlePage() {
           </div>
 
           {/* Output log — bottom docked */}
-          <div className="h-52 flex-shrink-0 border-t border-border flex flex-col">
+          <div className="flex-shrink-0 border-t border-border flex flex-col">
             <div className="px-4 py-2 border-b border-border flex items-center gap-2 flex-shrink-0">
               <Terminal className="size-3.5 text-primary" />
               <span className="text-[10px] font-bold uppercase tracking-wider">Output Log</span>
@@ -760,12 +701,9 @@ export default function AutoClaimBattlePage() {
                 <span className="ml-auto text-[9px] text-muted-foreground">{logs.length} lines</span>
               )}
             </div>
-            <div ref={logContainerRef} className="flex-1 overflow-y-auto p-3 space-y-0.5">
+            <div ref={logContainerRef} className="max-h-64 overflow-auto p-3 space-y-0.5 font-mono">
               {logs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground/40">
-                  <span className="text-2xl font-mono">&gt;_</span>
-                  <span className="text-[10px]">Waiting for run...</span>
-                </div>
+                <p className="text-xs text-muted-foreground">Log output appears during a run.</p>
               ) : (
                 logs.map((l) => (
                   <div key={l.id} className="flex gap-2 text-[10px] leading-5">
@@ -777,8 +715,9 @@ export default function AutoClaimBattlePage() {
             </div>
           </div>
 
-        </main>
-      </div>
+        </section>
+        </div>
+      </main>
     </div>
   )
 }

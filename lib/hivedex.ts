@@ -3,6 +3,40 @@ export const HIVEDEX_RPC_URL = "https://rpc.hive-swap.com/v1"
 export const HIVEDEX_TOKEN_PRECISION = 8
 export const HIVEDEX_MIGRATED_TOKENS: ReadonlySet<string> = new Set(["SCRAP", "FLUX"])
 
+export type HiveDexTransferReceipt =
+  | { status: "confirmed"; block: number }
+  | { status: "rejected"; error: string }
+
+export async function getHiveDexTransferReceipt(
+  txId: string,
+  signal?: AbortSignal,
+): Promise<HiveDexTransferReceipt | null> {
+  const response = await fetch(`${HIVEDEX_RPC_URL}/tx/${encodeURIComponent(txId)}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal,
+  })
+  if (!response.ok) return null
+
+  const receipt = await response.json()
+  if (receipt?.ok !== true || receipt.tx_id !== txId || !Array.isArray(receipt.results)) return null
+
+  // The transfer broadcaster puts exactly one operation in the transaction.
+  const result = receipt.results.find(
+    (op: { op_index?: number; op_kind?: string } | null) => op?.op_index === 0 && op.op_kind === "token.transfer",
+  )
+  if (result?.ok === false) {
+    const error = typeof result.error === "string" && result.error
+      ? result.error
+      : "HiveDEX rejected the transfer."
+    return { status: "rejected", error }
+  }
+  if (result?.ok === true && Number.isSafeInteger(result.block_num) && result.block_num > 0) {
+    return { status: "confirmed", block: result.block_num }
+  }
+  return null
+}
+
 const MAX_U128 = (BigInt(1) << BigInt(128)) - BigInt(1)
 
 type TokenPayload = Record<string, string>

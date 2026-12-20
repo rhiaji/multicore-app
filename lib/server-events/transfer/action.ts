@@ -8,11 +8,13 @@
 
 import { Client, PrivateKey } from "@hiveio/dhive"
 import { makeClientRelaxed }  from "@/lib/shared/hive-client"
-import type { TransferEvent } from "@/lib/shared/events/types"
+import type { TokenTransferProtocol, TransferEvent, TransferTransferEvent } from "@/lib/shared/events/types"
+import { resolveTransferProtocol } from "@/lib/token-transfer-protocol"
 import {
   buildHiveDexCustomJson,
   buildTokenTransferPayload,
   getHiveDexTokenBalances,
+  getHiveDexTransferReceipt,
   HIVEDEX_MIGRATED_TOKENS,
 } from "@/lib/hivedex"
 
@@ -35,6 +37,7 @@ export interface RunTransferParams {
    */
   symbol:    string
   amount:    "max" | number
+  protocol?: TokenTransferProtocol
 }
 
 // ── Hive client ───────────────────────────────────────────────────────────────
@@ -160,10 +163,6 @@ async function broadcastHiveDexTransfer(
   return tx.id
 }
 
-function isNativeToken(symbol: string): boolean {
-  return symbol === "HIVE" || symbol === "HBD"
-}
-
 function assertNotAborted(signal?: AbortSignal) {
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
 }
@@ -171,8 +170,15 @@ function assertNotAborted(signal?: AbortSignal) {
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"))
-    const id = setTimeout(resolve, ms)
-    signal?.addEventListener("abort", () => { clearTimeout(id); reject(new DOMException("Aborted", "AbortError")) }, { once: true })
+    const abort = () => {
+      clearTimeout(id)
+      reject(new DOMException("Aborted", "AbortError"))
+    }
+    const id = setTimeout(() => {
+      signal?.removeEventListener("abort", abort)
+      resolve()
+    }, ms)
+    signal?.addEventListener("abort", abort, { once: true })
   })
 }
 
@@ -185,10 +191,21 @@ export async function* runTransfer(
   const { accounts, recipient, memo, symbol: rawSymbol, amount } = params
 
   const symbol      = String(rawSymbol).toUpperCase().trim()
+  if (params.protocol !== undefined && params.protocol !== "engine" && params.protocol !== "hivedex") {
+    yield { type: "error", message: "protocol must be 'engine' or 'hivedex'." }
+    yield { type: "done", success: false }
+    return
+  }
+  const protocol = resolveTransferProtocol(symbol, params.protocol)
+  if (protocol === "hivedex" && !HIVEDEX_MIGRATED_TOKENS.has(symbol)) {
+    yield { type: "error", message: "HiveDEX transfers currently support SCRAP and FLUX." }
+    yield { type: "done", success: false }
+    return
+  }
   const useMax      = amount === "max"
   const fixedAmount = useMax ? null : Number(amount)
 
-  if (!useMax && (isNaN(fixedAmount!) || fixedAmount! <= 0)) {
+  if (!useMax && (!Number.isFinite(fixedAmount) || fixedAmount! <= 0)) {
     yield { type: "error", message: "amount must be 'max' or a positive number." }
     yield { type: "done",  success: false }
     return
@@ -216,9 +233,9 @@ export async function* runTransfer(
       step:    "balances",
       status:  "running",
       message: `Fetching ${symbol} balances (${
-        isNativeToken(symbol)
+        protocol === "native"
           ? "native Hive"
-          : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+          : protocol === "hivedex"
             ? "HiveDEX"
             : "Hive Engine"
       })...`,
@@ -228,9 +245,9 @@ export async function* runTransfer(
     let balanceMap: Record<string, number> = {}
     try {
       assertNotAborted(signal)
-      balanceMap = isNativeToken(symbol)
+      balanceMap = protocol === "native"
         ? await getNativeBalances(client, usernames, symbol)
-        : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+        : protocol === "hivedex"
           ? await getHiveDexTokenBalances(usernames, symbol)
           : await getHiveEngineBalances(usernames, symbol)
     } catch (err) {
@@ -263,6 +280,7 @@ export async function* runTransfer(
     let skipCount    = 0
     let errorCount   = 0
     let totalMoved   = 0
+    const pending = new Map<string, TransferTransferEvent>()
 
     for (const acc of accounts) {
       assertNotAborted(signal)
@@ -299,23 +317,27 @@ export async function* runTransfer(
 
       try {
         assertNotAborted(signal)
-        const txId = isNativeToken(symbol)
+        const txId = protocol === "native"
           ? await broadcastNativeTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
-          : HIVEDEX_MIGRATED_TOKENS.has(symbol)
+          : protocol === "hivedex"
             ? await broadcastHiveDexTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
             : await broadcastHiveEngineTransfer(client, username, active_key, recipient, sendAmount, symbol, memo)
 
-        yield {
-          type:    "transfer",
-          username,
-          status:  "ok",
-          message: `Sent ${sendAmount.toFixed(3)} ${symbol} → TX: ${txId.slice(0, 10)}...`,
-          amount:  sendAmount,
-          symbol,
-          txId,
+        if (protocol === "hivedex") {
+          const transfer: TransferTransferEvent = {
+            type: "transfer", username, status: "pending", amount: sendAmount, symbol, txId, protocol,
+            message: `Waiting for HiveDEX → TX: ${txId.slice(0, 10)}...`,
+          }
+          pending.set(txId, transfer)
+          yield transfer
+        } else {
+          yield {
+            type: "transfer", username, status: "ok", amount: sendAmount, symbol, txId,
+            message: `Sent ${sendAmount.toFixed(3)} ${symbol} → TX: ${txId.slice(0, 10)}...`,
+          }
+          totalMoved += sendAmount
+          successCount++
         }
-        totalMoved += sendAmount
-        successCount++
       } catch (err) {
         if ((err as DOMException)?.name === "AbortError") throw err
         yield {
@@ -333,17 +355,59 @@ export async function* runTransfer(
     }
 
     yield {
-      type:    "step",
-      step:    "broadcast",
-      status:  "done",
-      message: `Completed: ${successCount} sent, ${skipCount} skipped, ${errorCount} errors`,
+      type: "step",
+      step: "broadcast",
+      status: "done",
+      message: `Broadcast finished: ${successCount + pending.size} submitted, ${skipCount} skipped, ${errorCount} errors`,
+    }
+
+    if (pending.size) {
+      yield {
+        type: "step", step: "confirm", status: "running",
+        message: `Checking ${pending.size} HiveDEX receipts...`,
+      }
+      const deadline = Date.now() + 45_000
+      while (pending.size && Date.now() < deadline) {
+        const entries = Array.from(pending)
+        for (let i = 0; i < entries.length && Date.now() < deadline; i += 12) {
+          assertNotAborted(signal)
+          const timeout = AbortSignal.timeout(Math.min(5_000, Math.max(1, deadline - Date.now())))
+          const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout
+          const results = await Promise.all(entries.slice(i, i + 12).map(async ([txId, transfer]) => ({
+            txId, transfer,
+            receipt: await getHiveDexTransferReceipt(txId, requestSignal).catch(() => null),
+          })))
+          assertNotAborted(signal)
+          for (const { txId, transfer, receipt } of results) {
+            if (!receipt) continue
+            pending.delete(txId)
+            if (receipt.status === "confirmed") {
+              totalMoved += transfer.amount
+              successCount++
+              yield { ...transfer, status: "ok", message: `Confirmed on HiveDEX in block ${receipt.block}.` }
+            } else {
+              errorCount++
+              yield { ...transfer, status: "error", message: receipt.error }
+            }
+          }
+        }
+        if (pending.size && Date.now() < deadline) {
+          await sleep(Math.min(3_000, deadline - Date.now()), signal)
+        }
+      }
+      yield {
+        type: "step", step: "confirm", status: "done",
+        message: pending.size
+          ? `${pending.size} still pending. Use the transaction links to check again.`
+          : "HiveDEX receipt checks complete.",
+      }
     }
 
     yield {
       type:    "done",
-      success: true,
+      success: errorCount === 0 && pending.size === 0,
       symbol,
-      summary: { successCount, skipCount, errorCount, totalMoved },
+      summary: { successCount, skipCount, errorCount, totalMoved, pendingCount: pending.size },
     }
   } catch (err) {
     if ((err as DOMException)?.name === "AbortError") {

@@ -12,8 +12,10 @@ import {
   formatTimeRemaining,
   statLabel,
 } from "@/lib/quest-utils"
-import { Clock, Zap, CheckCircle2, XCircle, AlertTriangle, Loader2, Download } from "lucide-react"
+import { Clock, Zap, CheckCircle2, XCircle, AlertTriangle, Loader2, Download, Swords, Wrench, Wind, Clover, Shield, Compass } from "lucide-react"
 import type { ActiveQuest } from "@/lib/types"
+
+const QUEST_ICONS = { combat: Swords, salvage: Wrench, stealth: Wind, fortune: Clover, defense: Shield }
 
 interface QuestCardProps {
   quest: QuestSlot
@@ -28,6 +30,8 @@ export function QuestCard({ quest, player, activeQuests, boardDate, onClick }: Q
   const config = QUEST_TYPE_CONFIG[quest.quest_type]
   const typeColor = config?.color ?? "text-muted-foreground border-border bg-muted"
   const tierColor = TIER_COLORS[quest.tier] ?? "bg-muted text-muted-foreground"
+  const QuestIcon = QUEST_ICONS[quest.quest_type as keyof typeof QUEST_ICONS] ?? Compass
+  const [failedImage, setFailedImage] = useState<string | null>(null)
 
   // Cross-reference: find the active quest that belongs to THIS board slot.
   // Rules:
@@ -94,7 +98,7 @@ export function QuestCard({ quest, player, activeQuests, boardDate, onClick }: Q
     <button
       onClick={onClick}
       className={cn(
-        "relative rounded-lg overflow-hidden border bg-card flex-shrink-0 w-44 text-left transition-all",
+        "relative rounded-lg overflow-hidden border bg-card flex h-full w-full flex-col text-left transition-all",
         "hover:border-primary/60 hover:shadow-[0_0_12px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 active:translate-y-0",
         isReadyToClaim
           ? "border-[--color-ready]/60"
@@ -111,18 +115,13 @@ export function QuestCard({ quest, player, activeQuests, boardDate, onClick }: Q
       )}
     >
       {/* Quest image */}
-      <div className="relative h-24 overflow-hidden">
-        <img
-          src={quest.image_url}
-          alt={quest.name}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          crossOrigin="anonymous"
-          onError={(e) => {
-            const target = e.target as HTMLImageElement
-            target.style.display = "none"
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
+      <div className={cn("relative grid h-16 w-full place-items-center overflow-hidden bg-muted sm:h-24", typeColor)}>
+        <QuestIcon aria-hidden="true" className="size-8 opacity-55 sm:size-10" strokeWidth={1.25} />
+        {quest.image_url && quest.image_url !== failedImage && (
+          <img src={quest.image_url} alt="" className="absolute inset-0 size-full object-cover"
+            onError={() => setFailedImage(quest.image_url)} />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-card/75 to-transparent" />
         {/* Tier badge */}
         <span className={cn("absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded", tierColor)}>
           T{quest.tier}

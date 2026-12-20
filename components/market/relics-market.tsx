@@ -9,7 +9,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   RefreshCw,
@@ -18,11 +17,10 @@ import {
   ArrowDown,
   ArrowDownUp,
   TrendingDown,
-  Package,
   Tag,
   ShoppingCart,
 } from "lucide-react"
-import Link from "next/link"
+import { AppNav } from "@/components/app-nav"
 import { cn } from "@/lib/utils"
 import { HiveLoginButton } from "@/components/market/hive-login-button"
 import { BuyRelicModal, type BuyRelicTarget } from "@/components/market/buy-relic-modal"
@@ -172,22 +170,19 @@ function StatCard({
   icon: Icon,
   label,
   value,
-  sub,
 }: {
   icon: React.ElementType
   label: string
   value: string
-  sub?: string
 }) {
   return (
-    <div className="flex items-center gap-3 bg-card border border-border rounded-lg px-4 py-3 flex-1 min-w-0">
+    <div className="mc-panel flex items-center gap-2 p-3 sm:gap-4 sm:p-5 min-w-0">
       <div className="size-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0">
         <Icon className="size-4 text-primary" />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
-        <p className="text-sm font-bold text-foreground font-mono truncate">{value}</p>
-        {sub && <p className="text-[10px] text-muted-foreground font-mono">{sub}</p>}
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="mt-1 text-sm sm:text-lg font-semibold text-foreground font-mono">{value}</p>
       </div>
     </div>
   )
@@ -313,114 +308,61 @@ export function RelicsMarket() {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Top Nav */}
-      <header className="border-b border-border bg-card/80 sticky top-0 z-10 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-4 h-12 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link
-              href="/dashboard"
-              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest whitespace-nowrap"
-            >
-              Dashboard
-            </Link>
-            <span className="text-border">/</span>
-            <span className="text-[11px] font-semibold text-primary uppercase tracking-widest whitespace-nowrap">
-              Market
-            </span>
-            <span className="text-border hidden sm:inline">/</span>
-            <span className="text-[11px] text-muted-foreground uppercase tracking-widest hidden sm:inline">
-              Relics
-            </span>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              onClick={() => setMassBuyOpen(true)}
-              disabled={listings.length === 0}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold border rounded-md px-2.5 py-1 transition-colors bg-primary/10 border-primary/40 text-primary hover:bg-primary/20 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <ShoppingCart className="size-3" />
-              <span className="hidden sm:inline">Mass Buy</span>
-              <span className="sm:hidden">Buy</span>
-            </button>
-            <button
-              onClick={() => setShowLogs((v) => !v)}
-              className={cn(
-                "inline-flex items-center gap-1.5 text-[11px] font-semibold border rounded-md px-2.5 py-1 transition-colors",
-                showLogs
-                  ? "bg-primary/10 border-primary/40 text-primary"
-                  : "text-muted-foreground border-border hover:text-foreground hover:bg-muted"
-              )}
-            >
-              <ArrowDownUp className="size-3" />
-              <span className="hidden sm:inline">Market Logs</span>
-              <span className="sm:hidden">Logs</span>
-            </button>
-            <HiveLoginButton
-              user={hiveUser}
-              onLogin={handleLogin}
-              onLogout={handleLogout}
-              forceOpen={loginOpen}
-              onForceOpenHandled={() => setLoginOpen(false)}
-            />
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-6">
-        {/* Page title */}
-        <div className="flex items-start justify-between gap-4">
+    <div className="mc-workspace">
+      <AppNav login={
+        <HiveLoginButton
+          user={hiveUser}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
+          forceOpen={loginOpen}
+          onForceOpenHandled={() => setLoginOpen(false)}
+        />
+      } />
+      <main className="mc-main space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Market</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Relic listings — sorted by lowest unit price by default
-            </p>
+            <h1 className="mc-title">Relics Market</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Compare Terracore relic listings and prices in HIVE.</p>
           </div>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            {lastFetched && (
-              <span className="text-[10px] text-muted-foreground hidden sm:block">
-                Updated {lastFetched.toLocaleTimeString()}
-              </span>
-            )}
-            <button
-              onClick={fetchListings}
-              disabled={loading || showLogs}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground border border-border rounded-md px-2.5 py-1 hover:bg-muted transition-colors disabled:opacity-50"
-            >
-              <RefreshCw className={cn("size-3", loading && "animate-spin")} />
-              Refresh
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="mc-button" onClick={fetchListings} disabled={loading || showLogs}>
+              <RefreshCw className={cn("size-4", loading && "animate-spin")} /> Refresh
+            </button>
+            <button className={cn("mc-button", showLogs && "border-primary text-primary")}
+              onClick={() => setShowLogs((value) => !value)} aria-pressed={showLogs}>
+              <ArrowDownUp className="size-4" /> Market logs
+            </button>
+            <button className="mc-button mc-button-primary" onClick={() => setMassBuyOpen(true)} disabled={listings.length === 0}>
+              <ShoppingCart className="size-4" /> Mass buy
             </button>
           </div>
         </div>
 
-        {/* Stats bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <StatCard
-            icon={Tag}
-            label="Total Listings"
-            value={stats.total.toString()}
-            sub={`${Object.entries(stats.byType).filter(([,v]) => v > 0).map(([k, v]) => `${v} ${RARITY_LABELS[k as RelicType]}`).join(" · ")}`}
-          />
-          <StatCard
-            icon={TrendingDown}
-            label="Cheapest Listing"
-            value={`${fmtHive(stats.cheapest)} HIVE`}
-          />
-          <StatCard
-            icon={Package}
-            label="Rarity Types"
-            value={Object.values(stats.byType).filter(Boolean).length.toString()}
-            sub="types with active listings"
-          />
-        </div>
+        {!showLogs && (
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <StatCard icon={Tag} label="Active listings" value={loading && !lastFetched ? "—" : String(stats.total)} />
+            <StatCard icon={TrendingDown} label="Lowest unit price"
+              value={stats.total ? fmtHive(stats.cheapest) + " HIVE" : "—"} />
+          </div>
+        )}
 
         {/* Logs view */}
         {showLogs && <RelicsMarketLogs />}
 
         {/* Filter tabs + table card */}
-        <div className={cn("border border-border rounded-xl overflow-hidden bg-card", showLogs && "hidden")}>
+        <div className={cn("mc-panel min-w-0 overflow-hidden", showLogs && "hidden")}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <h2 className="text-base font-semibold">Listings</h2>
+            {lastFetched && <p className="text-xs text-muted-foreground">Updated {lastFetched.toLocaleTimeString()}</p>}
+          </div>
+          {!hiveUser && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-primary/5 px-4 py-2.5">
+              <p className="text-sm text-muted-foreground">Connect a Hive account to buy relics.</p>
+              <button className="text-sm font-semibold text-primary hover:underline" onClick={() => setLoginOpen(true)}>Connect Hive</button>
+            </div>
+          )}
           {/* Tabs */}
-          <div className="flex items-center gap-0 border-b border-border px-4 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
             {FILTER_TABS.map((tab) => {
               const count =
                 tab.value === "all"
@@ -430,13 +372,14 @@ export function RelicsMarket() {
               return (
                 <button
                   key={tab.value}
+                  aria-pressed={isActive}
                   onClick={() => setFilter(tab.value)}
                   disabled={tab.value !== "all" && count === 0}
                   className={cn(
-                    "relative flex items-center gap-1.5 px-4 py-3 text-[11px] font-semibold uppercase tracking-widest whitespace-nowrap transition-colors border-b-2 -mb-px disabled:opacity-30",
+                    "relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-40",
                     isActive
-                      ? "text-primary border-primary"
-                      : "text-muted-foreground border-transparent hover:text-foreground hover:border-border"
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
                   )}
                 >
                   {tab.label}
@@ -464,49 +407,32 @@ export function RelicsMarket() {
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent">
-                  <TableHead className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold w-[240px] sm:w-[340px]">
-                    Item
+                  <TableHead scope="col" className="px-3 sm:px-4">Relic</TableHead>
+                  <TableHead scope="col" className="hidden md:table-cell"
+                    aria-sort={sortField === "seller" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                    <button className="inline-flex min-h-10 items-center px-1 hover:text-primary" onClick={() => toggleSort("seller")}>
+                      Seller <SortIcon field="seller" active={sortField} dir={sortDir} />
+                    </button>
                   </TableHead>
-                  <TableHead className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold hidden sm:table-cell">
-                    Rarity
+                  <TableHead scope="col" className="hidden sm:table-cell text-right"
+                    aria-sort={sortField === "quantity" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                    <button className="inline-flex min-h-10 items-center px-1 hover:text-primary" onClick={() => toggleSort("quantity")}>
+                      Quantity <SortIcon field="quantity" active={sortField} dir={sortDir} />
+                    </button>
                   </TableHead>
-                  <TableHead
-                    className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold cursor-pointer select-none hidden md:table-cell"
-                    onClick={() => toggleSort("seller")}
-                  >
-                    <span className="inline-flex items-center">
-                      Seller
-                      <SortIcon field="seller" active={sortField} dir={sortDir} />
-                    </span>
+                  <TableHead scope="col" className="text-right"
+                    aria-sort={sortField === "price" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                    <button className="inline-flex min-h-10 items-center px-1 hover:text-primary" onClick={() => toggleSort("price")}>
+                      Unit price <SortIcon field="price" active={sortField} dir={sortDir} />
+                    </button>
                   </TableHead>
-                  <TableHead
-                    className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold cursor-pointer select-none hidden md:table-cell"
-                    onClick={() => toggleSort("quantity")}
-                  >
-                    <span className="inline-flex items-center">
-                      Quantity
-                      <SortIcon field="quantity" active={sortField} dir={sortDir} />
-                    </span>
+                  <TableHead scope="col" className="hidden lg:table-cell"
+                    aria-sort={sortField === "listed" ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+                    <button className="inline-flex min-h-10 items-center px-1 hover:text-primary" onClick={() => toggleSort("listed")}>
+                      Listed <SortIcon field="listed" active={sortField} dir={sortDir} />
+                    </button>
                   </TableHead>
-                  <TableHead
-                    className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold cursor-pointer select-none text-right"
-                    onClick={() => toggleSort("price")}
-                  >
-                    <span className="inline-flex items-center justify-end w-full">
-                      Unit Price
-                      <SortIcon field="price" active={sortField} dir={sortDir} />
-                    </span>
-                  </TableHead>
-                  <TableHead
-                    className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold cursor-pointer select-none hidden sm:table-cell"
-                    onClick={() => toggleSort("listed")}
-                  >
-                    <span className="inline-flex items-center">
-                      Listed
-                      <SortIcon field="listed" active={sortField} dir={sortDir} />
-                    </span>
-                  </TableHead>
-                  <TableHead className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold w-16 sm:w-20" />
+                  <TableHead scope="col" className="w-16 sm:w-24"><span className="sr-only">Purchase</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -517,22 +443,21 @@ export function RelicsMarket() {
                         <div className="flex items-center gap-3">
                           <Skeleton className="size-10 rounded-lg" />
                           <div className="flex flex-col gap-1">
-                            <Skeleton className="h-3.5 w-28" />
-                            <Skeleton className="h-2.5 w-44" />
+                            <Skeleton className="h-3.5 w-16" />
+                            <Skeleton className="h-2.5 w-16" />
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell><Skeleton className="h-5 w-16 hidden sm:block" /></TableCell>
                       <TableCell className="hidden md:table-cell"><Skeleton className="h-3.5 w-20" /></TableCell>
-                      <TableCell className="hidden md:table-cell"><Skeleton className="h-3.5 w-12" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
-                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-3.5 w-14" /></TableCell>
+                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-3.5 w-12" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-5 w-14 ml-auto" /></TableCell>
+                      <TableCell className="hidden lg:table-cell"><Skeleton className="h-3.5 w-14" /></TableCell>
                       <TableCell><Skeleton className="h-7 w-16" /></TableCell>
                     </TableRow>
                   ))
                 ) : sorted.length === 0 ? (
                   <TableRow className="border-border">
-                    <TableCell colSpan={7} className="text-center py-16 text-muted-foreground text-sm">
+                    <TableCell colSpan={6} className="text-center py-16 text-muted-foreground text-sm">
                       No listings found for this rarity.
                     </TableCell>
                   </TableRow>
@@ -545,37 +470,20 @@ export function RelicsMarket() {
                         key={`${listing.username}-${listing.type}-${idx}`}
                         className="border-border hover:bg-muted/30 transition-colors"
                       >
-                        {/* Item */}
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <RelicIcon type={listing.type} />
+                        <TableCell className="whitespace-normal px-3 sm:px-4">
+                          <div className="flex items-center gap-2">
+                            <div className="hidden sm:block"><RelicIcon type={listing.type} /></div>
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-foreground">
-                                {RARITY_LABELS[listing.type]} Relics
-                              </p>
-                              <p className="text-[11px] text-muted-foreground hidden sm:block">
-                                Combine 100 relics to craft a{" "}
-                                {RARITY_LABELS[listing.type].toLowerCase()} crate
-                              </p>
-                              {/* Mobile: show seller inline under name */}
-                              <p className="text-[10px] text-muted-foreground font-mono sm:hidden">
-                                {listing.market.seller}
-                              </p>
+                              <span className={cn("inline-block rounded-md border px-2 py-1 text-xs font-semibold", RARITY_COLORS[listing.type])}>
+                                {RARITY_LABELS[listing.type]}
+                              </span>
+                              <p className="mt-1 text-xs text-muted-foreground sm:hidden">{fmtQty(listing.market.amount)} available</p>
+                              <details className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                                <summary className="cursor-pointer hover:text-foreground">Crafting details</summary>
+                                <p className="mt-1">Combine 100 relics to craft a {RARITY_LABELS[listing.type].toLowerCase()} crate.</p>
+                              </details>
                             </div>
                           </div>
-                        </TableCell>
-
-                        {/* Rarity — hidden on mobile */}
-                        <TableCell className="hidden sm:table-cell">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-[10px] font-bold uppercase tracking-wider",
-                              RARITY_COLORS[listing.type]
-                            )}
-                          >
-                            {RARITY_LABELS[listing.type]}
-                          </Badge>
                         </TableCell>
 
                         {/* Seller — hidden on mobile */}
@@ -590,8 +498,7 @@ export function RelicsMarket() {
                           </a>
                         </TableCell>
 
-                        {/* Quantity — hidden on mobile */}
-                        <TableCell className="hidden md:table-cell">
+                        <TableCell className="hidden sm:table-cell text-right">
                           <span className="text-[12px] font-mono text-foreground">
                             {fmtQty(listing.market.amount)}
                           </span>
@@ -602,11 +509,11 @@ export function RelicsMarket() {
                           <div className="flex flex-col items-end gap-0.5">
                             <div className="flex items-center gap-1.5">
                               {isCheapest && (
-                                <span className="text-[9px] font-bold uppercase bg-[--color-ready]/20 text-[--color-ready] border border-[--color-ready]/30 rounded px-1 py-0.5">
+                                <span className="hidden md:inline text-[10px] font-semibold text-primary rounded bg-primary/10 px-1.5 py-0.5">
                                   Lowest
                                 </span>
                               )}
-                              <span className="text-sm font-bold text-foreground font-mono">
+                              <span className="text-sm sm:text-base font-semibold text-foreground font-mono">
                                 {fmtHive(hivePrice)}
                               </span>
                               <span className="text-[11px] text-muted-foreground">HIVE</span>
@@ -615,7 +522,7 @@ export function RelicsMarket() {
                         </TableCell>
 
                         {/* Listed */}
-                        <TableCell className="hidden sm:table-cell">
+                        <TableCell className="hidden lg:table-cell">
                           <span className="text-[11px] text-muted-foreground font-mono">
                             {relativeTime(listing.market.created)}
                           </span>
@@ -632,13 +539,13 @@ export function RelicsMarket() {
                               itemNumber: 0,
                             })}
                             className={cn(
-                              "inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors border",
+                              "inline-flex min-h-9 items-center gap-1 px-2 sm:px-3 rounded-lg text-xs font-semibold transition-colors border",
                               hiveUser
                                 ? "bg-primary/10 border-primary/40 text-primary hover:bg-primary/20 hover:border-primary/60"
                                 : "bg-muted/30 border-border text-muted-foreground hover:text-primary hover:border-primary/40"
                             )}
                           >
-                            <ShoppingCart className="size-3" />
+                            <ShoppingCart className="hidden size-3 sm:block" />
                             Buy
                           </button>
                         </TableCell>

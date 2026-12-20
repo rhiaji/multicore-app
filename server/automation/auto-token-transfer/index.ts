@@ -10,6 +10,7 @@
  *   TERRACORE_ACCOUNT_MAIN     — main account username
  *
  * Optional env vars:
+ *   TOKEN_TRANSFER_PROTOCOL    — engine or hivedex
  *   POLL_INTERVAL              — ms between loop cycles   (default: 60000)
  *   RUN_ONCE                   — exit after one pass       (default: false)
  *   SEND_MAX_BALANCE           — true = sweep full balance, false = use CUSTOM_AMOUNT
@@ -38,6 +39,7 @@ async function main() {
       config.customAmount,
       config.sendFromMainToAlts,
       config.mainAccount,
+      config.protocol,
     )
 
     const runOnce = config.runOnce || settings.runOnce

@@ -2,10 +2,8 @@ import { Client, PrivateKey } from "@hiveio/dhive"
 import { NodeSelector, HIVE_NODES } from "../../../shared/config/node-selector"
 import { logInfo, logError, logSuccess } from "../../../shared/lib/logger"
 import settings from "../config/settings"
-import {
-  buildHiveDexCustomJson,
-  buildTokenTransferPayload,
-} from "../../../../lib/hivedex"
+import { broadcastSidechainTransfer } from "../../../shared/api/token-transfer"
+import type { TokenTransferProtocol } from "../../../../lib/shared/events/types"
 
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
@@ -15,7 +13,7 @@ function delay(ms: number): Promise<void> {
  * Handles all Hive blockchain broadcasts for the claim-battle bot.
  *
  * Posting-key operations : attack, claim
- * Active-key operations  : transferScrap (HiveDEX)
+ * Active-key operations  : transferScrap
  *
  * Node selection: uses NodeSelector (PeakD beacon) to pick the best live
  * node at startup, then falls back to the static HIVE_NODES list.
@@ -148,7 +146,7 @@ export class BlockchainService {
   // ── Token Transfer ──────────────────────────────────────────────────────────
 
   /**
-   * Transfer SCRAP to the main account via HiveDEX (active key).
+   * Transfer SCRAP to the main account (active key).
    * Used at the end of each account's cycle to consolidate earnings.
    */
   async transferScrap(
@@ -157,16 +155,10 @@ export class BlockchainService {
     to:        string,
     quantity:  number,
     memo:      string,
+    protocol: TokenTransferProtocol = "hivedex",
   ): Promise<string> {
-    const key = PrivateKey.fromString(activeKey)
-
-    const op = buildHiveDexCustomJson(
-      username,
-      buildTokenTransferPayload("SCRAP", to, quantity, memo),
-    )
-
-    const tx = await this.client.broadcast.sendOperations([op as any], key)
-    logInfo(`Transfer | ${username} → ${to} | ${quantity.toFixed(3)} SCRAP | TX: ${tx.id.slice(0, 10)}...`)
-    return tx.id
+    const txId = await broadcastSidechainTransfer(this.client, protocol, username, activeKey, to, quantity, "SCRAP", memo)
+    logInfo(`Transfer submitted | ${username} → ${to} | ${quantity.toFixed(3)} SCRAP | TX: ${txId}`)
+    return txId
   }
 }

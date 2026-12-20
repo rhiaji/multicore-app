@@ -1,0 +1,6 @@
+allowBuilds:
+  core-js: true
+  esbuild: true
+  msw: true
+  secp256k1: true
+  sharp: true

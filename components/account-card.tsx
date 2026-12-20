@@ -114,14 +114,14 @@ function StashScrapCard({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-start gap-3 bg-muted/40 border border-border rounded-lg px-3 py-2">
+      <div className="mc-panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:p-5">
         <PackagePlus className="size-3.5 text-primary flex-shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-0.5">
             Unclaimed SCRAP
           </p>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-primary font-mono">
+            <span className="text-xl font-semibold tracking-tight text-primary font-mono">
               {player.scrap.toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
             </span>
             {stakedScrap > 0 && (
@@ -143,12 +143,12 @@ function StashScrapCard({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
           <button
             onClick={handleClaim}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded border transition-colors flex-shrink-0 ${
+            className={`inline-flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold rounded-lg border transition-colors flex-shrink-0 ${
               canClaim && !claiming
-                ? "border-[--color-ready]/40 text-[--color-ready] hover:bg-[--color-ready]/10"
+                ? "bg-primary border-primary text-primary-foreground hover:bg-primary/85"
                 : "border-border text-muted-foreground opacity-50 cursor-not-allowed"
             }`}
             disabled={!canClaim || claiming}
@@ -163,7 +163,7 @@ function StashScrapCard({
             onClick={() => setBattleOpen(true)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded border transition-colors flex-shrink-0 ${
               attacksLeft > 0
-                ? "border-destructive/40 text-destructive hover:bg-destructive/10"
+                ? "border-border text-foreground hover:bg-accent"
                 : "border-border text-muted-foreground opacity-50"
             }`}
             title={attacksLeft > 0 ? `${attacksLeft} attacks remaining` : "No attacks remaining"}
@@ -220,7 +220,7 @@ function StatBadge({ icon: Icon, label, value, className }: {
   className?: string
 }) {
   return (
-    <div className={`flex items-center gap-1.5 bg-muted/60 rounded px-2 py-1 ${className ?? ""}`}>
+    <div className={`flex items-center gap-1.5 mc-panel px-3 py-2.5 ${className ?? ""}`}>
       <Icon className="size-3 text-muted-foreground" />
       <span className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</span>
       <span className="text-xs font-semibold text-foreground ml-auto">{value}</span>
@@ -267,7 +267,7 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
   const completedLogs = Array.isArray(questLogs) ? questLogs.filter((l) => l.action === "complete") : []
 
   return (
-    <div className="border border-border bg-card rounded-xl overflow-hidden">
+    <div className="space-y-4">
       {/* Header — hidden when the dashboard switcher bar already acts as the header */}
       {!hideHeader && (
         <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
@@ -325,9 +325,9 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
 
       {/* Slim info bar shown when header is hidden */}
       {hideHeader && (
-        <div className="border-b border-border bg-muted/20">
+        <div className="mc-panel">
           {/* Top row: avatar + username + level + actions */}
-          <div className="flex items-center justify-between px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2.5">
               {/* Avatar */}
               <div className="size-7 rounded-full bg-primary/20 border border-primary/30 flex-shrink-0 overflow-hidden">
@@ -343,17 +343,12 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
                 />
               </div>
               {/* Username */}
-              <span className="text-xs font-bold text-foreground tracking-wide">{username}</span>
+              <span className="text-sm font-semibold">@{username}</span>
               {/* Level info */}
               {player && (
                 <span className="text-[11px] text-muted-foreground">
                   Level {player.level} · {player.experience?.toLocaleString(undefined, { maximumFractionDigits: 0 })} XP
                 </span>
-              )}
-              {player && (
-                <Badge className="text-[10px] bg-primary/20 text-primary border-primary/40 font-bold">
-                  Lv {player.level}
-                </Badge>
               )}
               {completedCount > 0 && (
                 <Badge className="text-[10px] bg-[--color-ready]/20 text-[--color-ready] border-[--color-ready]/40 font-bold animate-pulse">
@@ -382,9 +377,148 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
             </div>
           </div>
 
+
+        </div>
+      )}
+      <div className="flex flex-col gap-4">
+        {error && (
+          <div className="flex items-center gap-2 text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
+            <AlertCircle className="size-4 flex-shrink-0" />
+            <span className="text-xs">{error}</span>
+          </div>
+        )}
+
+        {player && (
+            <StashScrapCard player={player} username={username} stakedScrap={scrapBalance ? parseFloat(scrapBalance.stake) : 0} onRefresh={() => onRefresh(username)} />
+        )}
+        {/* Combined Quest Board — daily quests cross-referenced with active quests */}
+        {(() => {
+          // Build merged slot list: board slots + any active quests not represented in the board
+          const boardSlots = quests?.slots ?? []
+          const orphanedActive: QuestSlot[] = (activeQuests ?? [])
+            // Only uncollected quests can be orphans. We intentionally do NOT
+            // filter by board_date here: a quest started on a previous day's
+            // board that is still in-progress or ready-to-collect must remain
+            // visible so it can be collected. Filtering by today's board_date
+            // would permanently hide those ready quests (the "Ready" never shows).
+            .filter((aq) => !aq.collected)
+            // Must not already be represented by a board slot (by name+type+tier)
+            .filter((aq) => !boardSlots.some(
+              (s) => s.name === aq.name && s.quest_type === aq.quest_type && s.tier === aq.tier
+            ))
+            .map((aq) => ({
+              template_id:    aq._id,
+              quest_type:     aq.quest_type,
+              tier:           aq.tier,
+              name:           aq.name,
+              flavor:         aq.flavor,
+              image_url:      aq.image_url,
+              duration_hours: aq.duration_hours ?? 1,
+              base_rolls:     aq.base_rolls,
+              scrap_cost:     aq.scrap_paid,
+            }))
+          // Orphaned active quests go first so they are immediately visible
+          const activeNames = new Set((ongoingQuests ?? []).map((q) => JSON.stringify([q.name, q.quest_type, q.tier])))
+          const isActive = (slot: QuestSlot) => Number(activeNames.has(JSON.stringify([slot.name, slot.quest_type, slot.tier])))
+          const allSlots = [...orphanedActive, ...boardSlots].sort((a, b) => isActive(b) - isActive(a))
+
+          return (
+            <section className="mc-panel p-4 sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-semibold">Daily quests</h2>
+                  {ongoingQuests && ongoingQuests.length > 0 && (
+                    <span className="text-[10px] text-muted-foreground font-mono">
+                      {ongoingQuests.length} active
+                      {completedCount > 0 && (
+                        <span className="text-[--color-ready] ml-1 font-semibold">· {completedCount} ready</span>
+                      )}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {quests && (
+                    <p className="text-[10px] text-muted-foreground">
+                      ×{quests.multiplier.toFixed(2)} oracle · ${quests.scrap_usd.toFixed(8)}
+                    </p>
+                  )}
+                  {completedLogs.length > 0 && (
+                    <button
+                      onClick={() => setHistoryOpen(true)}
+                      className="text-[10px] font-semibold text-primary hover:text-primary/80 transition-colors border border-primary/30 hover:border-primary/60 rounded px-2 py-0.5"
+                    >
+                      History ({completedLogs.length})
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {loading && !quests ? (
+                <div className="flex gap-2">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <Skeleton key={i} className="h-40 flex-1 rounded-lg" />
+                  ))}
+                </div>
+              ) : allSlots.length > 0 ? (
+                (() => {
+                  const totalPages = Math.ceil(allSlots.length / QUESTS_PER_PAGE)
+                  const page = Math.min(questPage, totalPages - 1)
+                  const pageSlots = allSlots.slice(page * QUESTS_PER_PAGE, (page + 1) * QUESTS_PER_PAGE)
+                  return (
+                    <div className="relative">
+                      {/* Cards container */}
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {pageSlots.map((quest) => (
+                          <div key={quest.template_id} className="flex-1 min-w-0">
+                            <QuestCard
+                              quest={quest}
+                              player={player}
+                              activeQuests={activeQuests}
+                              boardDate={quests?.date ?? null}
+                              onClick={() => setSelectedQuest(quest)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {totalPages > 1 && (
+                        <div className="mt-3 flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => setQuestPage((p) => Math.max(0, Math.min(p, totalPages - 1) - 1))}
+                        disabled={page === 0}
+                        className="mc-button px-2.5"
+                        aria-label="Previous quests"
+                      >
+                        <ChevronLeft className="size-4" />
+                      </button>
+
+                      {/* Next circle button */}
+                      <button
+                        onClick={() => setQuestPage((p) => Math.min(totalPages - 1, p + 1))}
+                        disabled={page >= totalPages - 1}
+                        className="mc-button px-2.5"
+                        aria-label="Next quests"
+                      >
+                        <ChevronRight className="size-4" />
+                      </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()
+              ) : !loading && !error ? (
+                <div className="text-xs text-muted-foreground text-center py-4 border border-dashed border-border rounded-lg">
+                  No quests available
+                </div>
+              ) : null}
+            </section>
+          )
+        })()}
+
           {/* Hive stats row */}
           {hiveData && (
-            <div className="flex flex-col gap-1.5 px-4 pb-2">
+            <section className="mc-panel flex flex-col gap-3 p-4 sm:p-5">
+              <h2 className="text-base font-semibold">Hive balances</h2>
               <div className="flex items-center gap-x-3 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] text-muted-foreground uppercase tracking-wider">HIVE</span>
@@ -434,19 +568,10 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
                   Send
                 </button>
               </div>
-            </div>
+            </section>
           )}
-        </div>
-      )}
-      <div className="p-4 flex flex-col gap-4">
-        {error && (
-          <div className="flex items-center gap-2 text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
-            <AlertCircle className="size-4 flex-shrink-0" />
-            <span className="text-xs">{error}</span>
-          </div>
-        )}
 
-        {/* Player Stats */}
+        <h2 className="text-base font-semibold">Player stats & inventory</h2>
         {loading && !player ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -463,9 +588,6 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
               <StatBadge icon={Wind} label="DODGE" value={`${player.stats.dodge.toFixed(2)}%`} />
               <StatBadge icon={Crosshair} label="CRIT" value={`${player.stats.crit.toFixed(2)}%`} />
             </div>
-
-            {/* Unclaimed SCRAP card */}
-            <StashScrapCard player={player} username={username} stakedScrap={scrapBalance ? parseFloat(scrapBalance.stake) : 0} onRefresh={() => onRefresh(username)} />
 
             {/* Favor card */}
             <div className="flex items-start gap-3 bg-muted/40 border border-border rounded-lg px-3 py-2">
@@ -611,7 +733,7 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
                 ))}
               </div>
             ) : userRelics && userRelics.length > 0 ? (
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {RELIC_TIERS.map(({ type, label, color, bg, border, img }) => {
                   const relic = userRelics.find((r) => r.type === type)
                   const amount = relic?.amount ?? 0
@@ -655,128 +777,7 @@ export function AccountCard({ account, onRemove, onRefresh, hideHeader }: Accoun
           </div>
         )}
 
-        {/* Combined Quest Board — daily quests cross-referenced with active quests */}
-        {(() => {
-          // Build merged slot list: board slots + any active quests not represented in the board
-          const boardSlots = quests?.slots ?? []
-          const orphanedActive: QuestSlot[] = (activeQuests ?? [])
-            // Only uncollected quests can be orphans. We intentionally do NOT
-            // filter by board_date here: a quest started on a previous day's
-            // board that is still in-progress or ready-to-collect must remain
-            // visible so it can be collected. Filtering by today's board_date
-            // would permanently hide those ready quests (the "Ready" never shows).
-            .filter((aq) => !aq.collected)
-            // Must not already be represented by a board slot (by name+type+tier)
-            .filter((aq) => !boardSlots.some(
-              (s) => s.name === aq.name && s.quest_type === aq.quest_type && s.tier === aq.tier
-            ))
-            .map((aq) => ({
-              template_id:    aq._id,
-              quest_type:     aq.quest_type,
-              tier:           aq.tier,
-              name:           aq.name,
-              flavor:         aq.flavor,
-              image_url:      aq.image_url,
-              duration_hours: aq.duration_hours ?? 1,
-              base_rolls:     aq.base_rolls,
-              scrap_cost:     aq.scrap_paid,
-            }))
-          // Orphaned active quests go first so they are immediately visible
-          const allSlots = [...orphanedActive, ...boardSlots]
 
-          return (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                    Daily Quests
-                  </p>
-                  {ongoingQuests && ongoingQuests.length > 0 && (
-                    <span className="text-[10px] text-muted-foreground font-mono">
-                      {ongoingQuests.length} active
-                      {completedCount > 0 && (
-                        <span className="text-[--color-ready] ml-1 font-semibold">· {completedCount} ready</span>
-                      )}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  {quests && (
-                    <p className="text-[10px] text-muted-foreground">
-                      ×{quests.multiplier.toFixed(2)} oracle · ${quests.scrap_usd.toFixed(8)}
-                    </p>
-                  )}
-                  {completedLogs.length > 0 && (
-                    <button
-                      onClick={() => setHistoryOpen(true)}
-                      className="text-[10px] font-semibold text-primary hover:text-primary/80 transition-colors border border-primary/30 hover:border-primary/60 rounded px-2 py-0.5"
-                    >
-                      History ({completedLogs.length})
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {loading && !quests ? (
-                <div className="flex gap-2">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-40 flex-1 rounded-lg" />
-                  ))}
-                </div>
-              ) : allSlots.length > 0 ? (
-                (() => {
-                  const totalPages = Math.ceil(allSlots.length / QUESTS_PER_PAGE)
-                  const pageSlots = allSlots.slice(questPage * QUESTS_PER_PAGE, (questPage + 1) * QUESTS_PER_PAGE)
-                  return (
-                    <div className="relative">
-                      {/* Cards container */}
-                      <div className="flex gap-2 mx-8">
-                        {pageSlots.map((quest) => (
-                          <div key={quest.template_id} className="flex-1 min-w-0">
-                            <QuestCard
-                              quest={quest}
-                              player={player}
-                              activeQuests={activeQuests}
-                              boardDate={quests?.date ?? null}
-                              onClick={() => setSelectedQuest(quest)}
-                            />
-                          </div>
-                        ))}
-                        {Array.from({ length: QUESTS_PER_PAGE - pageSlots.length }).map((_, i) => (
-                          <div key={`empty-${i}`} className="flex-1 min-w-0" />
-                        ))}
-                      </div>
-
-                      {/* Prev circle button */}
-                      <button
-                        onClick={() => setQuestPage((p) => Math.max(0, p - 1))}
-                        disabled={questPage === 0}
-                        className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center size-7 rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
-                        aria-label="Previous quests"
-                      >
-                        <ChevronLeft className="size-4" />
-                      </button>
-
-                      {/* Next circle button */}
-                      <button
-                        onClick={() => setQuestPage((p) => Math.min(totalPages - 1, p + 1))}
-                        disabled={questPage >= totalPages - 1}
-                        className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center size-7 rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
-                        aria-label="Next quests"
-                      >
-                        <ChevronRight className="size-4" />
-                      </button>
-                    </div>
-                  )
-                })()
-              ) : !loading && !error ? (
-                <div className="text-xs text-muted-foreground text-center py-4 border border-dashed border-border rounded-lg">
-                  No quests available
-                </div>
-              ) : null}
-            </div>
-          )
-        })()}
       </div>
 
       {/* Market logs panel */}

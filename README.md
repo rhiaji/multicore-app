@@ -263,11 +263,18 @@ Sweeps a token balance from every decrypted account to a single recipient.
 | Option | Description |
 |---|---|
 | Recipient | Target Hive username |
-| Token | `HIVE` / `HBD` / `SCRAP` / any HE symbol |
+| Token | `HIVE` / `HBD` / `SCRAP` / `FLUX` / any Hive Engine symbol |
+| Protocol | `hivedex` (default for SCRAP and FLUX) or `engine` for Hive Engine balances and transfers. HIVE and HBD use native Hive. |
 | Amount | `MAX` (full balance) or a fixed number |
 | Memo | Optional transfer memo |
 
-**Flow:** Decrypt → Validate recipient → Fetch balances → Broadcast transfers
+**Flow:** Decrypt → Validate recipient → Fetch balances → Broadcast transfers → Check HiveDEX receipts (when selected)
+
+Unresolved HiveDEX receipts remain pending with links to check them again. The bulk transfer API accepts an optional `protocol` field with the same values and defaults.
+
+**Server automations.** Set `TOKEN_TRANSFER_PROTOCOL=engine` for legacy Hive Engine or `TOKEN_TRANSFER_PROTOCOL=hivedex` for HiveDEX. Restart the job after changing it. The override applies to `auto:token-transfer`, the standalone script (`pnpm exec tsx server/scripts/token-transfer.ts <TOKEN_SYMBOL> <username>`), and enabled SCRAP sweeps in the TerraCore and Auto Claim & Battle bots. Each bot can also set `protocol` in its settings. HIVE and HBD still use native Hive.
+
+HiveDEX jobs count only successful receipts as transferred. Continuous jobs recheck pending transactions in the same process before sending again from that account. When restarting a job or rerunning a one-shot script, use the logged transaction ID to check any pending receipt first.
 
 Skips accounts with zero balance and accounts where sender = recipient.
 

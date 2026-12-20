@@ -5,8 +5,9 @@ import settings from "../config/settings"
 import {
   buildHiveDexCustomJson,
   buildTokenBurnPayload,
-  buildTokenTransferPayload,
 } from "../../../../lib/hivedex"
+import { broadcastSidechainTransfer } from "../../../shared/api/token-transfer"
+import type { TokenTransferProtocol } from "../../../../lib/shared/events/types"
 
 function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
@@ -20,7 +21,7 @@ function txHash(): string {
  * Combined blockchain service for the terracore automation.
  *
  * Posting-key operations : attack, claim, collectQuest
- * Active-key operations  : startQuest, transferScrap (HiveDEX)
+ * Active-key operations  : startQuest, transferScrap
  *
  * Node selection: uses NodeSelector (PeakD beacon) to pick the best live
  * node at startup, then falls back to the static HIVE_NODES list so dhive
@@ -247,7 +248,7 @@ export class BlockchainService {
   // ── Token Transfer ──────────────────────────────────────────────────────────
 
   /**
-   * Transfer SCRAP to the main account via HiveDEX (active key).
+   * Transfer SCRAP to the main account (active key).
    * Used at the end of each account's cycle to consolidate earnings.
    * Wraps in try/catch to prevent RC loss on failed broadcasts.
    */
@@ -257,6 +258,7 @@ export class BlockchainService {
     to:        string,
     quantity:  number,
     memo:      string,
+    protocol: TokenTransferProtocol = "hivedex",
   ): Promise<string> {
     if (quantity <= 0) {
       throw new Error(`Invalid transfer quantity for ${username}: ${quantity}`)
@@ -265,17 +267,10 @@ export class BlockchainService {
       throw new Error(`Invalid transfer recipient for ${username}`)
     }
 
-    const key = PrivateKey.fromString(activeKey)
-
-    const op = buildHiveDexCustomJson(
-      username,
-      buildTokenTransferPayload("SCRAP", to, quantity, memo),
-    )
-
     try {
-      const tx = await this.client.broadcast.sendOperations([op as any], key)
-      logInfo(`Transfer | ${username} → ${to} | ${quantity.toFixed(8)} SCRAP | TX: ${tx.id.slice(0, 10)}...`)
-      return tx.id
+      const txId = await broadcastSidechainTransfer(this.client, protocol, username, activeKey, to, quantity, "SCRAP", memo)
+      logInfo(`Transfer submitted | ${username} → ${to} | ${quantity.toFixed(8)} SCRAP | TX: ${txId}`)
+      return txId
     } catch (err) {
       logError(
         `Transfer failed for ${username} → ${to} (${quantity.toFixed(8)} SCRAP): ` +

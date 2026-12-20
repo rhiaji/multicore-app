@@ -1,5 +1,6 @@
 // Auto Token Transfer — Settings
 // Controls per-cycle transfer behaviour.
+import type { TokenTransferProtocol } from '../../../../lib/shared/events/types'
 
 export interface TokenTransferSettings {
 	/**
@@ -17,6 +18,9 @@ export interface TokenTransferSettings {
 	 * Can be overridden at runtime via the TOKEN_SYMBOL env var.
 	 */
 	tokenSymbol: string
+
+	/** Optional override for the token-based default. TOKEN_TRANSFER_PROTOCOL takes precedence. */
+	protocol?: TokenTransferProtocol
 
 	/**
 	 * When true, send the full available balance (minus allowance), split evenly
@@ -75,7 +79,8 @@ export interface TokenTransferSettings {
 
 const settings: TokenTransferSettings = {
 	sendFromMainToAlts: false,
-	tokenSymbol: 'HIVE',
+	tokenSymbol: 'SCRAP',
+	// protocol: "engine",
 	sendMaxBalance: true,
 	customAmount: 0,
 	allowance: 0,

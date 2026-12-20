@@ -2,7 +2,6 @@
 
 import { useState, useRef, useCallback, useEffect } from "react"
 import {
-  Play,
   Lock,
   Unlock,
   CheckCircle2,
@@ -12,14 +11,13 @@ import {
   ScanSearch,
   ShoppingCart,
   ClipboardPaste,
-  Settings,
   ChevronRight,
   Terminal,
-  Square,
   Users,
 } from "lucide-react"
-import Link from "next/link"
-import { HiveLoginNav } from "@/components/market/hive-login-nav"
+import { AppNav } from "@/components/app-nav"
+import { ScriptHeading } from "@/components/script-heading"
+import { ScriptRunControls } from "@/components/script-run-controls"
 import {
   Sheet,
   SheetContent,
@@ -143,7 +141,6 @@ const INITIAL_STEPS: Record<StepId, StepState> = {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function RelicMarketBuyPage() {
-  const [settingsOpen,  setSettingsOpen]  = useState(false)
   const [showAccounts,  setShowAccounts]  = useState(false)
 
   // Config
@@ -315,57 +312,31 @@ export default function RelicMarketBuyPage() {
   const totalError = buyActions.filter((a) => a.status === "error").length
   const totalHiveSpent = batches.reduce((s, b) => s + parseFloat(b.totalHive), 0)
 
+  const missingInputs = [
+    !encryptedConfig.trim() && "encrypted config",
+    !encryptionKey.trim() && "encryption key",
+    !buyerUsername.trim() && "buyer username",
+    decryptedAccounts.length < 2 && "valid config and key for at least two accounts",
+  ]
+
   const activeStepIndex = STEP_META.findIndex((s) => steps[s.id].status === "running")
 
   return (
-    <div className="min-h-screen bg-background text-foreground font-mono flex flex-col">
-      {/* Header */}
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm flex-shrink-0">
-        <div className="px-6 h-12 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest"
-            >
-              Dashboard
-            </Link>
-            <span className="text-border">/</span>
-            <Link
-              href="/scripts"
-              className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest"
-            >
-              Scripts
-            </Link>
-            <span className="text-border">/</span>
-            <span className="text-[11px] font-semibold text-primary uppercase tracking-widest">
-              Relic Market Buy
-            </span>
-          </div>
-          <HiveLoginNav />
-        </div>
-      </header>
+    <div className="mc-workspace">
+      <AppNav />
+      <main className="mc-main">
+        <ScriptHeading title="Relic Market Buy" description="Buy relics from your configured seller accounts with one buyer account." />
+        <div className="mc-script-grid">
 
-      {/* Settings Drawer */}
-      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <SheetContent side="left" className="w-[300px] p-0 flex flex-col font-mono">
-          <SheetHeader className="px-4 pt-4 pb-3 border-b border-border flex-shrink-0">
-            <SheetTitle className="flex items-center gap-2 text-sm font-bold">
-              <ShoppingCart className="size-4 text-primary" />
-              Relic Market Buy
-            </SheetTitle>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Paste your encrypted config, pick a buyer, and purchase relics listed by all other accounts in the config.
-            </p>
-          </SheetHeader>
+      <section className="mc-panel mc-script-setup" aria-labelledby="script-setup">
+          <h2 id="script-setup" className="border-b border-border px-4 py-4 text-base font-semibold">Script setup</h2>
 
           <div className="p-4 space-y-5 flex-1 overflow-y-auto">
 
             {/* Encrypted Config */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                  Encrypted Config
-                </label>
+                <label htmlFor="script-encrypted-config" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Encrypted Config</label>
                 <button
                   onClick={() => navigator.clipboard.readText().then(setEncryptedConfig).catch(() => {})}
                   className="inline-flex items-center gap-1 text-[9px] text-muted-foreground hover:text-primary transition-colors"
@@ -373,7 +344,7 @@ export default function RelicMarketBuyPage() {
                   <ClipboardPaste className="size-3" /> Paste
                 </button>
               </div>
-              <textarea
+              <textarea id="script-encrypted-config"
                 value={encryptedConfig}
                 onChange={(e) => setEncryptedConfig(e.target.value)}
                 placeholder={'{"accounts":[{"username":"...","encryptedPrivate":"..."}],"version":"1.0"}'}
@@ -385,11 +356,9 @@ export default function RelicMarketBuyPage() {
 
             {/* Encryption Key */}
             <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Encryption Key
-              </label>
+              <label htmlFor="script-encryption-key" className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Encryption Key</label>
               <div className="relative">
-                <input
+                <input id="script-encryption-key"
                   type={showKey ? "text" : "password"}
                   value={encryptionKey}
                   onChange={(e) => setEncryptionKey(e.target.value)}
@@ -398,6 +367,7 @@ export default function RelicMarketBuyPage() {
                   className="w-full pr-8 p-2.5 text-[11px] font-mono bg-muted border border-border rounded-lg focus:outline-none focus:border-primary disabled:opacity-50 placeholder:text-muted-foreground/40"
                 />
                 <button
+                  aria-label={showKey ? "Hide encryption key" : "Show encryption key"}
                   onClick={() => setShowKey((v) => !v)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
@@ -413,7 +383,7 @@ export default function RelicMarketBuyPage() {
               </label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[11px] font-mono select-none">@</span>
-                <input
+                <input id="script-buyer-username"
                   type="text"
                   value={buyerUsername}
                   onChange={(e) => setBuyerUsername(e.target.value.replace(/^@/, "").trim())}
@@ -456,24 +426,16 @@ export default function RelicMarketBuyPage() {
             </div>
 
           </div>
-        </SheetContent>
-      </Sheet>
+          <ScriptRunControls canRun={canRun} running={running} missingInputs={missingInputs}
+            onRun={handleRun} onStop={handleStop} />
+        </section>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* ── Main panel ── */}
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <section className="mc-panel mc-script-progress min-w-0 overflow-hidden" aria-labelledby="script-progress">
+          <h2 id="script-progress" className="border-b border-border px-4 py-4 text-base font-semibold">Run progress</h2>
           <div className="flex-1 flex flex-col overflow-hidden min-h-0">
 
             {/* Pipeline */}
-            <div className="border-b border-border px-4 py-3 flex items-center gap-2 flex-shrink-0 overflow-x-auto">
-              {/* Settings trigger — far left */}
-              <button
-                onClick={() => setSettingsOpen(true)}
-                className="flex-shrink-0 p-1.5 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-colors mr-1"
-                aria-label="Open script settings"
-              >
-                <Settings className="size-3.5" />
-              </button>
+            <div className="border-b border-border px-4 py-3 flex items-center gap-2 flex-shrink-0 flex-wrap">
 
               {STEP_META.map((s, i) => (
                 <div key={s.id} className="flex items-center gap-2 flex-shrink-0">
@@ -491,34 +453,13 @@ export default function RelicMarketBuyPage() {
               ))}
 
               {/* Run / Stop — far right */}
-              <div className="ml-auto flex items-center gap-2 flex-shrink-0">
 
-                {running && (
-                  <button
-                    onClick={handleStop}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-destructive/50 text-destructive text-[10px] font-bold uppercase tracking-wider hover:bg-destructive/10 transition-colors"
-                  >
-                    <Square className="size-3.5" /> Stop
-                  </button>
-                )}
-                <button
-                  onClick={handleRun}
-                  disabled={!canRun}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-primary/50 text-primary text-[10px] font-bold uppercase tracking-wider hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={!encryptedConfig ? "Paste config in settings" : !encryptionKey ? "Enter key in settings" : !buyerUsername ? "Select a buyer account" : decryptedAccounts.length < 2 ? "Need at least 2 accounts (1 buyer + sellers)" : "Run script"}
-                >
-                  {running
-                    ? <><Loader2 className="size-3.5 animate-spin" /> Running</>
-                    : <><Play className="size-3.5" /> Run</>
-                  }
-                </button>
-              </div>
             </div>
 
             {/* Results */}
             <div className="flex-1 overflow-y-auto min-h-0">
               {!running && logs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-6">
+                <div className="flex flex-col items-center justify-center min-h-40 py-6 gap-3 text-center px-6">
                   <ShoppingCart className="size-8 text-muted-foreground/20" />
                   <div>
                     <p className="text-[13px] font-bold text-foreground">Relic Market Buy</p>
@@ -526,13 +467,6 @@ export default function RelicMarketBuyPage() {
                       Paste your encrypted config and select the buyer account. All other accounts in the config will be the sellers.
                     </p>
                   </div>
-                  <button
-                    onClick={() => setSettingsOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border text-xs font-semibold text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
-                  >
-                    <Settings className="size-3.5" />
-                    Open Settings
-                  </button>
                 </div>
               ) : (
                 <div className="p-4 space-y-4">
@@ -582,7 +516,7 @@ export default function RelicMarketBuyPage() {
 
                   {/* Accounts Checked Sheet */}
                   <Sheet open={showAccounts} onOpenChange={setShowAccounts}>
-                    <SheetContent side="right" className="w-[480px] p-0 flex flex-col font-mono">
+                    <SheetContent side="right" className="w-[480px] max-w-full p-0 flex flex-col font-mono">
                       <SheetHeader className="px-5 py-3 border-b border-border flex-shrink-0">
                         <SheetTitle className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
                           <Users className="size-4 text-primary" />
@@ -739,7 +673,7 @@ export default function RelicMarketBuyPage() {
           </div>
 
           {/* ── Output log — docked at bottom ── */}
-          <div className="h-52 flex-shrink-0 border-t border-border flex flex-col">
+          <div className="flex-shrink-0 border-t border-border flex flex-col">
             <div className="px-4 py-2 border-b border-border flex items-center gap-2 flex-shrink-0">
               <Terminal className="size-3.5 text-primary" />
               <span className="text-[10px] font-bold uppercase tracking-wider">Output Log</span>
@@ -747,12 +681,9 @@ export default function RelicMarketBuyPage() {
                 <span className="ml-auto text-[9px] text-muted-foreground">{logs.length} lines</span>
               )}
             </div>
-            <div ref={logContainerRef} className="flex-1 overflow-y-auto p-3 space-y-0.5">
+            <div ref={logContainerRef} className="max-h-64 overflow-auto p-3 space-y-0.5 font-mono">
               {logs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground/40">
-                  <span className="text-2xl font-mono">&gt;_</span>
-                  <span className="text-[10px]">Waiting for run...</span>
-                </div>
+                <p className="text-xs text-muted-foreground">Log output appears during a run.</p>
               ) : (
                 logs.map((l) => (
                   <div key={l.id} className="flex gap-2 text-[10px] leading-5">
@@ -763,8 +694,9 @@ export default function RelicMarketBuyPage() {
               )}
             </div>
           </div>
-        </main>
-      </div>
+        </section>
+        </div>
+      </main>
     </div>
   )
 }

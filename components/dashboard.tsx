@@ -1,15 +1,13 @@
 "use client"
 
-import { useState, useCallback, useEffect } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import { AccountCard } from "@/components/account-card"
 import { AddAccount } from "@/components/add-account"
 import { RcOverviewPanel } from "@/components/rc-overview-panel"
 import type { AccountData, PlayerData, QuestBoard, ScrapBalance, ActiveQuest, QuestLog, UserRelic, HiveData } from "@/lib/types"
-import Image from "next/image"
-import { RefreshCw, Trash2, ShoppingCart, ArrowLeftRight, Plus, CheckCircle2, Copy, Check, Zap, ChevronLeft, ChevronRight, Terminal } from "lucide-react"
-import Link from "next/link"
+import { RefreshCw, Trash2, Users, ArrowLeftRight, CheckCircle2, Copy, Check, Zap, ChevronLeft, ChevronRight } from "lucide-react"
+import { AppNav } from "@/components/app-nav"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { HiveLoginNav } from "@/components/market/hive-login-nav"
 import { getHiveDexScrapBalances } from "@/lib/hivedex"
 
 async function fetchPlayerData(username: string): Promise<PlayerData> {
@@ -180,6 +178,7 @@ export function Dashboard() {
   const [hydrated, setHydrated] = useState(false)
   // Data for the active account only
   const [activeAccount, setActiveAccount] = useState<AccountData | null>(null)
+  const accountRequest = useRef(0)
   // Switch account modal
   const [switchOpen, setSwitchOpen] = useState(false)
   const [switchView, setSwitchView] = useState<"accounts" | "rcs">("accounts")
@@ -214,6 +213,7 @@ export function Dashboard() {
   }, []) // intentionally run once on mount only
 
   const loadAccount = useCallback(async (username: string) => {
+    const request = ++accountRequest.current
     // Preserve existing data during refresh so the UI doesn't flash skeletons.
     // Only reset to the empty skeleton state on the very first load (no existing account).
     setActiveAccount((prev) =>
@@ -232,6 +232,7 @@ export function Dashboard() {
         fetchScrapBalance(username),
         fetchHiveData(username),
       ])
+      if (request !== accountRequest.current) return
 
       const playerData = player.status === "fulfilled" ? player.value : null
       const questData = quests.status === "fulfilled" ? quests.value : null
@@ -262,6 +263,7 @@ export function Dashboard() {
         error: errorMsg,
       })
     } catch (err) {
+      if (request !== accountRequest.current) return
       setActiveAccount((prev) =>
         prev?.username === username
           ? {
@@ -281,20 +283,18 @@ export function Dashboard() {
   }
 
   function removeAccount(username: string) {
-    setUsernames((prev) => {
-      const next = prev.filter((u) => u !== username)
-      // If we removed the active one, switch to the first remaining
-      if (activeUsername === username) {
-        const next0 = next[0] ?? null
-        setActiveUsername(next0)
-        if (next0) {
-          loadAccount(next0)
-        } else {
-          setActiveAccount(null)
-        }
-      }
-      return next
-    })
+    const remaining = usernames.filter((account) => account !== username)
+    setUsernames(remaining)
+    if (activeUsername !== username) return
+
+    const next = remaining[0] ?? null
+    setActiveUsername(next)
+    if (next) {
+      loadAccount(next)
+    } else {
+      accountRequest.current++
+      setActiveAccount(null)
+    }
   }
 
   function switchToAccount(username: string) {
@@ -307,158 +307,53 @@ export function Dashboard() {
     if (activeUsername) loadAccount(activeUsername)
   }
 
-  const completedCount =
-    activeAccount?.activeQuests?.filter(
-      (q) => !q.collected && Date.now() >= q.completes_at
-    ).length ?? 0
+  const currentIndex = activeUsername ? usernames.indexOf(activeUsername) : -1
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-border bg-card/80 backdrop-blur-sm">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="size-8 rounded-lg overflow-hidden flex-shrink-0">
-              <Image src="/logo.png" alt="Multicore logo" width={32} height={32} className="size-8 object-cover" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold tracking-widest uppercase text-foreground leading-tight">
-                Multicore
-              </h1>
-              <p className="text-[10px] text-muted-foreground tracking-wide hidden sm:block">Multi-Account Dashboard</p>
-            </div>
+    <div className="mc-workspace">
+      <AppNav />
+      <main className="mc-main space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="mc-title">Dashboard</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Manage your Terracore accounts, quests, and assets.</p>
           </div>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            <Link
-              href="/scripts"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest"
-            >
-              <Terminal className="size-3" />
-              <span className="hidden xs:inline">Scripts</span>
-              <span className="xs:hidden">Scripts</span>
-            </Link>
-            <Link
-              href="/market/relics"
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest"
-            >
-              <ShoppingCart className="size-3" />
-              <span>Market</span>
-            </Link>
-            <HiveLoginNav />
-          </div>
+          {usernames.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              {usernames.length > 1 && (
+                <button className="mc-button px-2.5" aria-label="Previous account" disabled={currentIndex <= 0}
+                  onClick={() => switchToAccount(usernames[currentIndex - 1])}>
+                  <ChevronLeft className="size-4" />
+                </button>
+              )}
+              <button className="mc-button" onClick={() => setSwitchOpen(true)} aria-haspopup="dialog">
+                <Users className="size-4 text-primary" />
+                <span>{activeUsername ? "@" + activeUsername : "Select account"}</span>
+                <span className="text-xs font-normal text-muted-foreground">{usernames.length} tracked</span>
+              </button>
+              {usernames.length > 1 && (
+                <button className="mc-button px-2.5" aria-label="Next account" disabled={currentIndex >= usernames.length - 1}
+                  onClick={() => switchToAccount(usernames[currentIndex + 1])}>
+                  <ChevronRight className="size-4" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6 flex flex-col gap-6">
-        {/* Add account */}
-        <section className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">Track Accounts</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Add Hive usernames to monitor their Terracore stats and daily quests.
-              </p>
+        {!hydrated ? (
+          <div className="mc-panel p-6 text-sm text-muted-foreground" role="status">Loading accounts…</div>
+        ) : usernames.length === 0 ? (
+          <section className="mc-panel px-5 py-12 sm:px-10 sm:py-16">
+            <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users className="size-6" />
             </div>
-            <span className="text-[10px] text-muted-foreground font-mono whitespace-nowrap pt-0.5">
-              {usernames.length} account{usernames.length !== 1 ? "s" : ""} tracked
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1">
-              <AddAccount
-                onAdd={addAccount}
-                existingUsernames={usernames}
-              />
-            </div>
-            {usernames.length > 0 && (() => {
-              const currentIdx = activeUsername ? usernames.indexOf(activeUsername) : -1
-              const hasPrev    = currentIdx > 0
-              const hasNext    = currentIdx < usernames.length - 1
-
-              function stepTo(idx: number) {
-                const u = usernames[idx]
-                if (!u) return
-                setActiveUsername(u)
-                loadAccount(u)
-              }
-
-              return (
-                <div className="flex items-center">
-                  <button
-                    onClick={() => stepTo(currentIdx - 1)}
-                    disabled={!hasPrev}
-                    title="Previous account"
-                    className="flex items-center justify-center w-8 h-9 rounded-l-lg border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronLeft className="size-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setSwitchOpen(true)}
-                    title="Switch account"
-                    className="flex items-center gap-1.5 px-3 py-2 h-9 border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-muted/40 transition-all whitespace-nowrap"
-                  >
-                    <ArrowLeftRight className="size-3.5" />
-                    Switch
-                    {usernames.length > 1 && (
-                      <span className="text-[10px] font-mono text-muted-foreground/60">
-                        {currentIdx + 1}/{usernames.length}
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    onClick={() => stepTo(currentIdx + 1)}
-                    disabled={!hasNext}
-                    title="Next account"
-                    className="flex items-center justify-center w-8 h-9 rounded-r-lg border border-l-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronRight className="size-3.5" />
-                  </button>
-                </div>
-              )
-            })()}
-          </div>
-        </section>
-
-        {usernames.length > 0 ? (
-          <>
-            {/* Active account data */}
-            {activeAccount && (
-              <section>
-                <AccountCard
-                  account={activeAccount}
-                  onRemove={removeAccount}
-                  onRefresh={refreshActive}
-                  hideHeader
-                />
-              </section>
-            )}
-          </>
-        ) : (
-          <section className="flex flex-col items-center justify-center py-20 gap-4 border border-dashed border-border rounded-xl bg-card/30">
-            <div className="size-14 rounded-full overflow-hidden border border-border flex items-center justify-center bg-card">
-              <Image src="/logo.png" alt="Multicore logo" width={56} height={56} className="size-14 object-cover" />
-            </div>
-            <div className="text-center">
-              <p className="text-sm font-semibold text-foreground">No accounts yet</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Add a username above to start tracking.
-              </p>
-            </div>
-            <div className="flex flex-col gap-1 items-center">
-              <p className="text-[11px] text-muted-foreground/60">Try an example:</p>
-              <div className="flex gap-2 flex-wrap justify-center">
-                {["dvpm", "terracore", "player1"].map((name) => (
-                  <button
-                    key={name}
-                    onClick={() => addAccount(name)}
-                    className="text-[11px] font-mono text-primary/70 hover:text-primary border border-primary/20 hover:border-primary/50 rounded px-2 py-0.5 transition-colors"
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <h2 className="text-xl font-semibold tracking-tight">Track your first account</h2>
+            <p className="mb-5 mt-2 text-sm text-muted-foreground">Enter a Hive username to see its Terracore stats and daily quests.</p>
+            <AddAccount onAdd={addAccount} existingUsernames={usernames} />
           </section>
+        ) : activeAccount && (
+          <AccountCard key={activeAccount.username} account={activeAccount} onRemove={removeAccount} onRefresh={refreshActive} hideHeader />
         )}
       </main>
 
@@ -468,9 +363,9 @@ export function Dashboard() {
           <DialogTitle className="sr-only">Switch Account</DialogTitle>
 
           {/* Header */}
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-border">
-            <ArrowLeftRight className="size-4 text-primary" />
-            <h2 className="text-sm font-bold tracking-wide uppercase text-foreground">Switch Account</h2>
+          <div className="flex items-center gap-2 px-4 pb-3 pt-12 sm:pt-4 sm:pr-12 flex-wrap border-b border-border">
+            <ArrowLeftRight className="size-4 shrink-0 text-primary" />
+            <span className="text-sm font-semibold text-foreground">Accounts</span>
             <div className="ml-auto flex items-center gap-2">
               {/* Show RCs toggle */}
               <button
@@ -575,16 +470,15 @@ export function Dashboard() {
                 <div
                   key={u}
                   className={[
-                    "flex items-center gap-3 px-5 py-4 transition-all cursor-pointer",
+                    "flex items-center gap-3 px-4 py-2 transition-colors",
                     isActive
                       ? "bg-primary/5"
                       : "hover:bg-muted/30",
                   ].join(" ")}
-                  onClick={() => {
-                    switchToAccount(u)
-                    setSwitchOpen(false)
-                  }}
                 >
+                  <button type="button" aria-pressed={isActive}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 text-left"
+                    onClick={() => { switchToAccount(u); setSwitchOpen(false) }}>
                   {/* Active indicator */}
                   <div className="flex-shrink-0 w-4 flex items-center justify-center">
                     {isActive && <CheckCircle2 className="size-3.5 text-primary" />}
@@ -635,6 +529,8 @@ export function Dashboard() {
                     </div>
                   </div>
 
+                  </button>
+
                   {/* Delete button */}
                   <button
                     onClick={(e) => {
@@ -642,7 +538,7 @@ export function Dashboard() {
                       removeAccount(u)
                       if (usernames.filter((n) => n !== u).length === 0) setSwitchOpen(false)
                     }}
-                    className="flex-shrink-0 size-6 flex items-center justify-center rounded text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    className="flex-shrink-0 size-9 flex items-center justify-center rounded text-muted-foreground/40 hover:text-destructive hover:bg-destructive/10 transition-colors"
                     title={`Remove ${u}`}
                   >
                     <Trash2 className="size-3" />
@@ -651,14 +547,12 @@ export function Dashboard() {
               )
             })}
 
-            {/* Add new account shortcut */}
-            <button
-              onClick={() => setSwitchOpen(false)}
-              className="flex items-center justify-center gap-2 px-5 py-4 text-xs font-semibold text-muted-foreground hover:text-primary hover:bg-muted/20 transition-all border-dashed"
-            >
-              <Plus className="size-3.5" />
-              Add a new account
-            </button>
+            <div className="p-4">
+              <AddAccount
+                onAdd={(username) => { addAccount(username); setSwitchOpen(false) }}
+                existingUsernames={usernames}
+              />
+            </div>
           </div>
           )} {/* end switchView ternary */}
         </DialogContent>

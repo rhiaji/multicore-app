@@ -1,5 +1,6 @@
 // Terracore Combined Bot Settings
 // Controls both the claim/battle flow and the quest flow for every account.
+import type { TokenTransferProtocol } from "../../../../lib/shared/events/types"
 
 export interface BotSettings {
   // ── Claim + Battle ──────────────────────────────────────────────────────────
@@ -33,6 +34,7 @@ export interface BotSettings {
      * Requires TERRACORE_ACCOUNT_MAIN to be set in .env.
      */
     enabled: boolean
+    protocol: TokenTransferProtocol
     /**
      * SCRAP balance the account is allowed to keep.
      * Any amount above this threshold is swept to the main account.
@@ -90,6 +92,7 @@ const settings: BotSettings = {
 
   transfer: {
     enabled: false,
+    protocol: "hivedex",
     scrapAllowance: 1000,
     memo: "Multicore Bot consolidation",
   },

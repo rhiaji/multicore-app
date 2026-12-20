@@ -13,9 +13,11 @@ import {
   type LoopStats,
 } from "../../../shared/lib/logger"
 import {
-  getHiveDexTokenBalance,
-  HIVEDEX_MIGRATED_TOKENS,
-} from "../../../../lib/hivedex"
+  AutomationTransferReceipts,
+  broadcastSidechainTransfer,
+  configuredTransferProtocol,
+  getSidechainTokenBalance,
+} from "../../../shared/api/token-transfer"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -41,33 +43,10 @@ async function getNativeBalance(
   return parseFloat(balStr.split(" ")[0])
 }
 
-/**
- * Fetch Hive Engine token balance for a given symbol.
- */
-async function getHiveEngineBalance(username: string, symbol: string): Promise<number> {
-  const body = {
-    jsonrpc: "2.0", method: "find", id: 1,
-    params: {
-      contract: "tokens",
-      table:    "balances",
-      query:    { account: username, symbol },
-      limit:    1,
-    },
-  }
-  const res = await fetch("https://api.hive-engine.com/rpc/contracts", {
-    method:  "POST",
-    headers: { "Content-Type": "application/json" },
-    body:    JSON.stringify(body),
-  })
-  if (!res.ok) throw new Error(`Hive Engine API error: ${res.status}`)
-  const json = await res.json() as { result?: { balance: string }[] }
-  const rows: { balance: string }[] = json?.result ?? []
-  return rows.length ? parseFloat(rows[0].balance) || 0 : 0
-}
-
 // ── Service ───────────────────────────────────────────────────────────────────
 
-type TransferResult = "transferred" | "skipped" | "error"
+type TransferResult = "transferred" | "skipped" | "error" | "pending"
+type TransferStats = LoopStats & { pending: number }
 
 export class AccountAutomationService {
   private senders:        AccountConfig[]
@@ -76,6 +55,8 @@ export class AccountAutomationService {
   private sendFromMainToAlts: boolean
   private symbol:         string
   private blockchain:     BlockchainService
+  private protocol:       ReturnType<typeof configuredTransferProtocol>
+  private receipts = new AutomationTransferReceipts()
   /** Resolved send-max flag: env override wins, then falls back to settings. */
   private sendMaxBalance: boolean
   /** Resolved fixed amount: env override wins, then falls back to settings. */
@@ -89,12 +70,14 @@ export class AccountAutomationService {
     customAmount:   number | null  = null,
     sendFromMainToAlts: boolean = settings.sendFromMainToAlts,
     mainAccount:    AccountConfig | null = null,
+    protocol: ReturnType<typeof configuredTransferProtocol> = configuredTransferProtocol(tokenSymbol.toUpperCase(), settings.protocol),
   ) {
     this.senders        = senders
     this.recipient      = recipient
     this.mainAccount    = mainAccount
     this.sendFromMainToAlts = sendFromMainToAlts
     this.symbol         = tokenSymbol.toUpperCase()
+    this.protocol       = protocol
     this.blockchain     = new BlockchainService()
     this.sendMaxBalance = sendMaxBalance ?? settings.sendMaxBalance
     this.customAmount   = customAmount   ?? settings.customAmount
@@ -102,14 +85,15 @@ export class AccountAutomationService {
 
   // ── Public entry points ────────────────────────────────────────────────────
 
-  async runOnce(): Promise<LoopStats> {
-    const stats: LoopStats = {
+  async runOnce(): Promise<TransferStats> {
+    const stats: TransferStats = {
       claimed:     0,
       collected:   0,
       started:     0,
       transferred: 0,
       skipped:     0,
       errors:      0,
+      pending:     0,
       total:       this.senders.length,
     }
 
@@ -122,6 +106,7 @@ export class AccountAutomationService {
       const result = await this.processAccount(this.senders[i], 1, i + 1, this.senders.length)
       if      (result === "transferred") stats.transferred++
       else if (result === "skipped")     stats.skipped++
+      else if (result === "pending")     stats.pending++
       else                               stats.errors++
 
       if (i < this.senders.length - 1) await delay(settings.delays.betweenAccounts)
@@ -140,6 +125,7 @@ export class AccountAutomationService {
       "Transferred": stats.transferred,
       "Skipped":     stats.skipped,
       "Errors":      stats.errors,
+      "Pending":     stats.pending,
       "Total":       stats.total,
     })
   }
@@ -166,6 +152,7 @@ export class AccountAutomationService {
         "Transferred": stats.transferred,
         "Skipped":     stats.skipped,
         "Errors":      stats.errors,
+        "Pending":     stats.pending,
         "Total":       stats.total,
       })
 
@@ -189,9 +176,10 @@ export class AccountAutomationService {
         : `fixed ${this.customAmount} ${this.symbol}`}`,
     )
     logInfo(`Accounts  : ${this.senders.length}`)
+    logInfo(`Protocol  : ${this.protocol}`)
   }
 
-  private async runMainToAlts(stats: LoopStats): Promise<LoopStats> {
+  private async runMainToAlts(stats: TransferStats): Promise<TransferStats> {
     const mainAccount = this.mainAccount
     if (!mainAccount) {
       logError("Main account is unavailable — cannot send tokens to sub-accounts")
@@ -247,6 +235,7 @@ export class AccountAutomationService {
       )
       if      (result === "transferred") stats.transferred++
       else if (result === "skipped")     stats.skipped++
+      else if (result === "pending")     stats.pending++
       else                               stats.errors++
 
       if (i < this.senders.length - 1) await delay(settings.delays.betweenAccounts)
@@ -256,15 +245,13 @@ export class AccountAutomationService {
   }
 
   private async getBalance(username: string): Promise<number> {
-    return NATIVE_TOKENS.has(this.symbol)
+    return this.protocol === "native"
       ? getNativeBalance(
           this.blockchain.getClient(),
           username,
           this.symbol as "HIVE" | "HBD",
         )
-      : HIVEDEX_MIGRATED_TOKENS.has(this.symbol)
-        ? getHiveDexTokenBalance(username, this.symbol)
-        : getHiveEngineBalance(username, this.symbol)
+      : getSidechainTokenBalance(this.protocol, username, this.symbol)
   }
 
   private async processAccount(
@@ -278,6 +265,12 @@ export class AccountAutomationService {
     const { username, active_key } = account
 
     try {
+      if (this.protocol === "hivedex") {
+        const previous = await this.receipts.check(username, recipient)
+        if (previous === "pending") return "pending"
+        if (previous === "confirmed") return "transferred"
+        if (previous === "rejected") return "error"
+      }
       // ── Fetch balance ────────────────────────────────────────────────────
       const balance = await this.getBalance(username)
 
@@ -336,7 +329,7 @@ export class AccountAutomationService {
       )
 
       // ── Broadcast ────────────────────────────────────────────────────────
-      if (NATIVE_TOKENS.has(this.symbol)) {
+      if (this.protocol === "native") {
         await this.blockchain.transferNative(
           username,
           active_key,
@@ -345,24 +338,16 @@ export class AccountAutomationService {
           this.symbol as "HIVE" | "HBD",
           memo,
         )
-      } else if (HIVEDEX_MIGRATED_TOKENS.has(this.symbol)) {
-        await this.blockchain.transferHiveDex(
-          username,
-          active_key,
-          recipient,
-          sendAmount,
-          this.symbol,
-          memo,
-        )
       } else {
-        await this.blockchain.transferHiveEngine(
-          username,
-          active_key,
-          recipient,
-          sendAmount,
-          this.symbol,
-          memo,
+        const txId = await broadcastSidechainTransfer(
+          this.blockchain.getClient(), this.protocol, username, active_key, recipient, sendAmount, this.symbol, memo,
         )
+        if (this.protocol === "hivedex") {
+          const status = await this.receipts.wait(username, recipient, txId)
+          if (status !== "confirmed") return status === "rejected" ? "error" : "pending"
+        } else {
+          logInfo(`Hive Engine transfer submitted | TX: ${txId}`)
+        }
       }
 
       await delay(settings.delays.betweenTransfers)

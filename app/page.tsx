@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import Image from "next/image"
 import {
   GitFork,
@@ -11,13 +11,15 @@ import {
   ChevronRight,
   ExternalLink,
   Shield,
-  Zap,
-  BookOpen,
-  Settings,
+  ShoppingCart,
+  Terminal,
+  PackagePlus,
+  Swords,
+  Timer,
+  Users,
   Lock,
   BarChart2,
-  Menu,
-  X,
+  ChevronDown,
 } from "lucide-react"
 
 // ─── github icon ────────────────────────────────────────────────────────────
@@ -82,56 +84,75 @@ const NAV = [
   },
 ]
 
-const TOC = [
-  { label: "Introduction", href: "#introduction" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Security model", href: "#security" },
-  { label: "Prerequisites", href: "#prerequisites" },
-  { label: "Installation", href: "#installation" },
-  { label: "Configuration", href: "#configuration" },
-  { label: "Dashboard", href: "#feature-dashboard" },
-  { label: "Auto Claim & Battle", href: "#feature-auto-claim" },
-  { label: "Auto Quest", href: "#feature-auto-quest" },
-  { label: "Token Transfer", href: "#feature-token-transfer" },
-  { label: "Relic Market", href: "#feature-relic-market" },
-  { label: "Deployment", href: "#deployment" },
-  { label: "Automations", href: "#automations" },
-  { label: "Required env vars", href: "#automations-env" },
-  { label: "Claim & Battle", href: "#automations-claim" },
-  { label: "Auto Quest", href: "#automations-quest" },
-  { label: "Auto Upgrade", href: "#automations-upgrade" },
-  { label: "Token Transfer", href: "#automations-transfer" },
-  { label: "Relic Market", href: "#automations-relic" },
-  { label: "Terracore (combined)", href: "#automations-terracore" },
-  { label: "Author", href: "#author" },
+const destinations = [
+  { icon: BarChart2, title: "Dashboard", description: "Switch between accounts and see claims, battles, quests, and balances at a glance.", href: "/dashboard", action: "Open dashboard" },
+  { icon: ShoppingCart, title: "Relics Market", description: "Filter by rarity, compare prices in HIVE, and browse market activity.", href: "/market/relics", action: "Browse relics" },
+  { icon: Terminal, title: "Automation Scripts", description: "Run batch claims, quests, token transfers, and relic trades with live results.", href: "/scripts", action: "View scripts" },
 ]
 
-// ─── script features ──────────────────────────────────────────────────────────
-
-const SCRIPT_FEATURES = [
-  { icon: BarChart2, label: "Dashboard", desc: "Live stats for all accounts — SCRAP balance, attacks, mine rate, RC, quests." },
-  { icon: Zap, label: "Auto Claim", desc: "Attack targets and auto-claim SCRAP stash across every account in one run." },
-  { icon: BookOpen, label: "Auto Quest", desc: "Start and collect quests automatically based on availability and cooldowns." },
-  { icon: ArrowRight, label: "Token Transfer", desc: "Sweep HIVE, HBD, HiveDEX SCRAP/FLUX, or other Hive Engine tokens to one recipient." },
-  { icon: Settings, label: "Relic Market", desc: "Buy and sell relics — floor pricing, batch buy, and fixed price modes." },
-]
+function DashboardPreview() {
+  return (
+    <figure className="home-preview" aria-label="Example Multicore dashboard">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <BarChart2 className="size-4 text-primary" aria-hidden="true" /> Dashboard
+        </span>
+        <span className="text-xs text-muted-foreground">Example account</span>
+      </figcaption>
+      <div className="space-y-3 p-3.5 sm:p-5">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/65 px-3 py-3">
+          <span className="flex items-center gap-2 text-sm font-semibold"><Users className="size-4 text-primary" /> @explorer</span>
+          <span className="text-xs text-muted-foreground">Level 19</span>
+        </div>
+        <dl className="grid grid-cols-2 gap-2">
+          <div className="rounded-xl border border-primary/25 bg-primary/8 p-3 sm:p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><PackagePlus className="size-4 shrink-0 text-primary" /> Unclaimed SCRAP</dt>
+            <dd className="mt-2 font-mono text-lg font-semibold text-primary sm:text-2xl">402.899</dd>
+            <dd className="mt-1 text-xs text-muted-foreground">5 claims available</dd>
+          </div>
+          <div className="rounded-xl border border-border bg-background/65 p-3 sm:p-4">
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Swords className="size-4 shrink-0 text-violet-300" /> Battles</dt>
+            <dd className="mt-2 font-mono text-lg font-semibold sm:text-2xl">2</dd>
+            <dd className="mt-1 text-xs text-muted-foreground">Attacks remaining</dd>
+          </div>
+        </dl>
+        <div className="rounded-xl border border-border bg-background/65 p-3 sm:p-4">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>Active quest</span>
+            <span className="flex items-center gap-1 font-mono"><Timer className="size-3.5" /> 1h 20m left</span>
+          </div>
+          <p className="mb-3 mt-1.5 text-sm font-semibold">Hold: The Grain Colony</p>
+          <progress className="home-progress" aria-label="Example quest progress" value={67} max={100} />
+        </div>
+      </div>
+    </figure>
+  )
+}
 
 // ─── copy button ─────────────────────────────────────────────────────────────
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
-  const copy = () => {
-    navigator.clipboard.writeText(text).catch(() => { })
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const [failed, setFailed] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setFailed(false)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setFailed(true)
+    }
   }
   return (
     <button
       onClick={copy}
-      aria-label="Copy to clipboard"
+      type="button"
+      aria-label={copied ? "Copied" : "Copy to clipboard"}
       className="flex-shrink-0 p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
     >
       {copied ? <CheckCheck className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
+      <span className="sr-only" role="status">{failed ? "Copy failed" : copied ? "Copied" : ""}</span>
     </button>
   )
 }
@@ -169,7 +190,7 @@ function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <h2
       id={id}
-      className="scroll-mt-24 mt-14 mb-4 text-xl font-bold tracking-tight text-foreground border-b border-border pb-3"
+      className="scroll-mt-24 mt-12 mb-4 text-2xl font-bold tracking-tight text-foreground border-b border-border pb-3"
     >
       {children}
     </h2>
@@ -178,14 +199,14 @@ function H2({ id, children }: { id: string; children: React.ReactNode }) {
 
 function H3({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <h3 id={id} className="scroll-mt-24 mt-7 mb-2.5 text-sm font-semibold tracking-tight text-foreground">
+    <h3 id={id} className="scroll-mt-24 mt-7 mb-2.5 text-base font-semibold tracking-tight text-foreground">
       {children}
     </h3>
   )
 }
 
 function P({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground leading-relaxed my-3">{children}</p>
+  return <p className="text-[0.9375rem] text-muted-foreground leading-relaxed my-3">{children}</p>
 }
 
 // ─── sidebar nav ────────────────────────────────────────────────────────────
@@ -201,7 +222,7 @@ function SidebarNav({
     <nav className="px-3 pt-4 pb-8 flex flex-col gap-7" aria-label="Documentation navigation">
       {NAV.map((section) => (
         <div key={section.group}>
-          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/50">
+          <p className="mb-2 px-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             {section.group}
           </p>
           <ul className="flex flex-col gap-0.5">
@@ -212,6 +233,7 @@ function SidebarNav({
                   <a
                     href={item.href}
                     onClick={onNavigate}
+                    aria-current={isActive ? "location" : undefined}
                     className={`group flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors ${
                       isActive
                         ? "bg-primary/10 text-primary font-medium"
@@ -233,253 +255,123 @@ function SidebarNav({
 
 // ─── page ────────────────────────────────────────────────────────────────────
 
-export default function DocsPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+export default function HomePage() {
+  const [topicsOpen, setTopicsOpen] = useState(false)
   const [activeHash, setActiveHash] = useState("")
-  const contentRef = useRef<HTMLElement>(null)
 
-  // track active section via IntersectionObserver
   useEffect(() => {
-    const ids = TOC.map((t) => t.href.slice(1))
-    const observers: IntersectionObserver[] = []
-    const visible = new Set<string>()
-
-    ids.forEach((id) => {
-      const el = document.getElementById(id)
-      if (!el) return
-      const obs = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((e) => {
-            if (e.isIntersecting) visible.add(id)
-            else visible.delete(id)
-          })
-          // pick the first visible
-          const first = ids.find((i) => visible.has(i))
-          if (first) setActiveHash(`#${first}`)
-        },
-        { rootMargin: "-20% 0px -70% 0px" }
-      )
-      obs.observe(el)
-      observers.push(obs)
-    })
-    return () => observers.forEach((o) => o.disconnect())
+    const updateHash = () => setActiveHash(window.location.hash)
+    updateHash()
+    window.addEventListener("hashchange", updateHash)
+    return () => window.removeEventListener("hashchange", updateHash)
   }, [])
 
-  // lock body scroll when mobile sidebar open
-  useEffect(() => {
-    document.body.style.overflow = sidebarOpen ? "hidden" : ""
-    return () => { document.body.style.overflow = "" }
-  }, [sidebarOpen])
-
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-
-      {/* ── top nav ── */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
-        <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          {/* left: hamburger + logo */}
-          <div className="flex items-center gap-3">
-            <button
-              className="lg:hidden p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-              onClick={() => setSidebarOpen((v) => !v)}
-              aria-label="Toggle sidebar"
-              aria-expanded={sidebarOpen}
-            >
-              {sidebarOpen ? <X className="size-4" /> : <Menu className="size-4" />}
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <div className="size-7 rounded-lg overflow-hidden border border-border/60">
-                <Image src="/logo.png" alt="Multicore logo" width={28} height={28} className="size-7 object-cover" />
-              </div>
-              <span className="text-sm font-bold tracking-wider text-foreground">Multicore</span>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ChevronRight className="size-3 flex-shrink-0" />
-              <span className="font-mono">docs</span>
-            </div>
-          </div>
-
-          {/* right: CTA */}
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-primary/40 bg-primary/8 text-primary text-xs font-semibold hover:bg-primary/15 hover:border-primary/60 transition-all uppercase tracking-wider"
-          >
-            App
-            <ArrowRight className="size-3" />
+    <div className="mc-home" id="top">
+      <header className="mc-nav">
+        <div className="home-header">
+          <a href="#top" className="mc-brand">
+            <Image src="/logo.png" alt="" width={36} height={36} />
+            <span>Multicore</span>
+          </a>
+          <nav className="home-nav" aria-label="Homepage navigation">
+            <a href="#features" className="mc-nav-link">Features</a>
+            <a href="#documentation" className="mc-nav-link">Documentation</a>
+          </nav>
+          <Link href="/dashboard" className="mc-button mc-button-primary justify-self-end">
+            Open app <ArrowRight className="size-4" />
           </Link>
         </div>
       </header>
 
-      {/* ── body ── */}
-      <div className="max-w-screen-2xl mx-auto w-full flex flex-1 relative">
-
-        {/* ── left sidebar — mobile drawer + desktop sticky ── */}
-        <aside
-          className={`
-            fixed inset-y-0 left-0 z-20 w-64 border-r border-border bg-background
-            overflow-y-auto transition-transform duration-200 ease-out
-            lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:translate-x-0 lg:flex lg:flex-col lg:w-56 lg:shrink-0
-            ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-          `}
-          aria-label="Sidebar"
-        >
-          {/* mobile header inside drawer */}
-          <div className="lg:hidden flex items-center gap-2.5 px-4 h-14 border-b border-border">
-            <div className="size-6 rounded-md overflow-hidden border border-border/60">
-              <Image src="/logo.png" alt="Multicore logo" width={24} height={24} className="size-6 object-cover" />
+      <main>
+        <section className="home-hero mc-main" aria-labelledby="home-title">
+          <div className="min-w-0">
+            <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-primary">
+              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+              Terracore on Hive
+            </p>
+            <h1 id="home-title" className="home-title">Manage all your Terracore accounts <span>in one place.</span></h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground sm:text-lg">
+              See what’s ready to claim, follow quests, and trade relics. Run batch scripts when you need to work across accounts.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Link href="/dashboard" className="mc-button mc-button-primary">
+                Open dashboard <ArrowRight className="size-4" />
+              </Link>
+              <a href="#configuration" className="mc-button">Get started</a>
             </div>
-            <span className="text-sm font-bold tracking-wide text-foreground">Multicore</span>
           </div>
+          <DashboardPreview />
+        </section>
 
-          <SidebarNav
-            activeHash={activeHash}
-            onNavigate={() => setSidebarOpen(false)}
-          />
-        </aside>
+        <section id="features" className="mc-main home-features" aria-labelledby="features-title">
+          <h2 id="features-title" className="text-2xl font-semibold tracking-tight">Explore Multicore</h2>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {destinations.map(({ icon: Icon, title, description, href, action }) => (
+              <Link key={href} href={href}
+                className="mc-panel group flex flex-col items-start gap-3 px-5 py-5 transition-colors hover:border-primary/60 hover:bg-accent">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5" /></span>
+                <h3 className="text-base font-semibold">{title}</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+                <span className="mt-auto flex items-center gap-1.5 pt-1 text-sm font-semibold text-primary">{action} <ArrowRight className="size-4 group-hover:translate-x-0.5 motion-safe:transition-transform" /></span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
-        {/* mobile overlay */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-[19] bg-background/70 backdrop-blur-sm lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-
-        {/* ── main content ── */}
-        <main
-          ref={contentRef}
-          className="flex-1 min-w-0 w-full px-5 sm:px-8 md:px-12 py-10 lg:py-12 overflow-x-hidden"
-        >
-          <div className="max-w-2xl mx-auto lg:mx-0 xl:max-w-3xl">
-
-            {/* ── hero header ── */}
-            <div className="mb-10 pb-10 border-b border-border">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="text-[10px] font-mono text-muted-foreground/60 uppercase tracking-widest">
-                  rhiaji / multicore-app
-                </span>
-                <a
-                  href="https://github.com/rhiaji/multicore-app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-muted-foreground/50 hover:text-primary transition-colors"
-                  aria-label="View on GitHub"
-                >
-                  <ExternalLink className="size-3" />
-                </a>
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground mb-4 text-balance">
-                Multicore Documentation
-              </h1>
-
-              <p className="text-base text-muted-foreground leading-relaxed max-w-xl text-pretty">
-                Open-source multi-account dashboard and automation toolkit for the{" "}
-                <a
-                  href="https://terracoregame.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-foreground underline underline-offset-2 hover:text-primary transition-colors"
-                >
-                  Terracore
-                </a>{" "}
-                blockchain game. Self-host, fork, or run the hosted version.
-              </p>
-
-              {/* CTA buttons */}
-              <div className="flex flex-wrap items-center gap-3 mt-6">
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity"
-                >
-                  <ArrowRight className="size-3.5" />
-                  Open Dashboard
-                </Link>
-                <a
-                  href="https://github.com/rhiaji/multicore-app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
-                >
-                  <GithubIcon className="size-3.5" />
-                  View Source
-                </a>
-                <a
-                  href="https://github.com/rhiaji/multicore-app/fork"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
-                >
-                  <GitFork className="size-3.5" />
-                  Fork
-                </a>
+        <section id="documentation" className="home-docs mc-main" aria-labelledby="docs-title">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="docs-title" className="mc-title">Documentation</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Account setup, script configuration, and self-hosting.</p>
+            </div>
+            <div className="flex gap-2">
+              <a href="https://github.com/rhiaji/multicore-app" className="mc-button"><GithubIcon className="size-4" /> Source</a>
+              <a href="https://github.com/rhiaji/multicore-app/fork" className="mc-button"><GitFork className="size-4" /> Fork</a>
+            </div>
+          </div>
+          <div className="home-docs-grid">
+            <aside className="home-docs-sidebar mc-panel hidden lg:block">
+              <SidebarNav activeHash={activeHash} />
+            </aside>
+            <div className="lg:hidden">
+              <button type="button" className="mc-button w-full justify-between" aria-expanded={topicsOpen}
+                aria-controls="documentation-topics" onClick={() => setTopicsOpen((open) => !open)}>
+                Browse topics <ChevronDown className="size-4" />
+              </button>
+              <div id="documentation-topics" hidden={!topicsOpen} className="mc-panel mt-2">
+                <SidebarNav activeHash={activeHash} onNavigate={() => setTopicsOpen(false)} />
               </div>
             </div>
+            <article className="home-docs-content mc-panel">
+              <H2 id="introduction">Introduction</H2>
+              <P>
+                Multicore is an open-source workspace for the <a href="https://terracoregame.com" className="text-primary underline underline-offset-2">Terracore</a> game.
+                Use the hosted app or run your own instance.
+              </P>
 
-            {/* ── Introduction ── */}
-            <H2 id="introduction">Introduction</H2>
-            <P>
-              Multicore is a browser-based, open-source dashboard for managing multiple Terracore game
-              accounts. It lets you monitor live stats, run automation scripts, and interact with the
-              relic market — all from a single interface.
-            </P>
-            <P>
-              Every automation script runs entirely in your browser. Private keys are never transmitted
-              to any server. The full source code is available on GitHub for audit at any time.
-            </P>
+              <H2 id="how-it-works">How it works</H2>
+              <P>
+                The dashboard and market fetch public Terracore and Hive data. Tracking an account only needs a Hive username.
+                Interactive transactions such as buying a relic or sending HIVE use Hive Keychain.
+              </P>
+              <P>
+                For batch scripts, Multicore reads an encrypted account config and key supplied in the script form.
+                The script view shows progress and results as it runs.
+              </P>
 
-            {/* feature grid */}
-            <div className="my-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {SCRIPT_FEATURES.map((f) => (
-                <div key={f.label} className="flex gap-3.5 p-4 rounded-xl border border-border bg-card hover:border-border/70 transition-colors">
-                  <div className="size-9 rounded-lg bg-primary/8 border border-primary/15 flex items-center justify-center flex-shrink-0">
-                    <f.icon className="size-4 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground mb-1">{f.label}</p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* ── How it works ── */}
-            <H2 id="how-it-works">How it works</H2>
-            <P>
-              Accounts are stored in your browser as an encrypted list. When you run a script, the
-              page decrypts the key locally, calls the Hive broadcast API directly, and streams
-              progress events back to the UI — no backend round-trip for sensitive operations.
-            </P>
-            <P>
-              The read-only dashboard and market data fetch from the Terracore and Hive public APIs on
-              every page load — no caching layer, always live.
-            </P>
-
-            {/* ── Security ── */}
-            <H2 id="security">Security</H2>
-            <Callout icon={Shield}>
-              Private keys are AES-encrypted in localStorage with a passphrase you set. They are
-              decrypted only in memory at script runtime and are never sent to any server or
-              third-party service.
-            </Callout>
-            <P>
-              The self-hosted deployment path means you can run Multicore on your own server or even{" "}
-              <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-primary">localhost</code>{" "}
-              — giving you full control over the environment where your keys exist.
-            </P>
-            <P>
-              Because all automation code is open-source, you can audit exactly what happens when you
-              click &quot;Run&quot; on any script page before entering a passphrase.
-            </P>
+              <H2 id="security">Security</H2>
+              <Callout icon={Shield}>
+                Keep the generated encryption key and encrypted config private. Use Hive Keychain for individual approvals,
+                and only enter script credentials in a Multicore instance you trust.
+              </Callout>
 
             {/* ── Prerequisites ── */}
             <H2 id="prerequisites">Prerequisites</H2>
             <ul className="my-4 flex flex-col gap-2">
               {[
-                "Node.js 20+",
+                "Node.js 20.9 or later",
                 "pnpm (recommended) or npm",
                 "A Hive account with posting key access",
                 "Git",
@@ -511,20 +403,18 @@ cd multicore-app`}</CodeBlock>
 
             {/* ── Configuration ── */}
             <H2 id="configuration">Configuration</H2>
-            <H3>Adding accounts</H3>
+            <H3>Track an account</H3>
             <P>
-              From the dashboard, click <strong className="text-foreground font-semibold">Add Account</strong>. Enter
-              your Hive username and posting key. The key is encrypted with your chosen passphrase and
-              stored in localStorage — it is never sent anywhere.
+              Open the dashboard, enter a Hive username, and select Add Account. Once you have an account tracked,
+              open the account selector to add more accounts or switch between them. Tracked usernames are saved in your browser.
             </P>
-            <H3>Encryption passphrase</H3>
+            <H3>Set up batch scripts</H3>
             <P>
-              You set a passphrase the first time you add an account. Every time you run a script you
-              will be prompted to enter it to decrypt the key in memory for that session only.
+              In <Link href="/scripts" className="font-medium text-primary underline-offset-2 hover:underline">Scripts</Link>,
+              choose Encrypt account config. Generate an encrypted config and its key, then paste both into Script setup for the task you want to run.
             </P>
             <Callout icon={Lock}>
-              Use a strong, unique passphrase. If you forget it, you will need to re-add your accounts
-              — there is no recovery mechanism by design.
+              Save the encryption key separately from the config. You will need both to run a script.
             </Callout>
 
             {/* ── Features ── */}
@@ -534,9 +424,8 @@ cd multicore-app`}</CodeBlock>
               <Link href="/dashboard" className="text-primary hover:underline underline-offset-2 font-medium">
                 dashboard
               </Link>{" "}
-              shows a live table of all tracked accounts with SCRAP balance, mine rate, attack counts,
-              RC percentage, and quest status. Data is fetched from the Terracore and Hive APIs on
-              every load.
+              shows the selected account’s SCRAP balance, available attacks, resource credits, and quest status.
+              Use the account selector to switch accounts.
             </P>
 
             <H2 id="feature-auto-claim">Auto Claim &amp; Battle</H2>
@@ -590,9 +479,8 @@ cd multicore-app`}</CodeBlock>
             <H2 id="deployment">Deployment</H2>
             <H3>Any Node.js host</H3>
             <P>
-              Fork the repository on GitHub, clone it to your host, install dependencies, and run the
-              build. No platform-specific configuration is required — any host that supports Node.js 20+
-              and Next.js works.
+              Fork the repository on GitHub, then clone it to a host that supports Node.js 20.9 or later.
+              Install dependencies, build the app, and start it with the commands below.
             </P>
             <CodeBlock>{`pnpm build
 pnpm start`}</CodeBlock>
@@ -911,18 +799,16 @@ retry: { maxAttempts: 3 },`}</CodeBlock>
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>
+            </article>
           </div>
-        </main>
-
-
-
-      </div>
+        </section>
+      </main>
 
       {/* ── footer ── */}
       <footer className="border-t border-border bg-card/20">
-        <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 h-12 flex items-center justify-between gap-4">
-          <span className="text-xs text-muted-foreground font-mono">
-            multicore — MIT License — made by{" "}
+        <div className="mc-main flex flex-wrap items-center justify-between gap-4 py-5">
+          <span className="text-sm text-muted-foreground">
+            Multicore · MIT License · Made by{" "}
             <a
               href="https://peakd.com/@rhiaji"
               target="_blank"

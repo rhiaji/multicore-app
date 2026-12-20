@@ -283,13 +283,14 @@ export function QuestDetailModal({ open, onClose, quest, player, username, activ
           <div className="relative md:w-[42%] flex-shrink-0 flex flex-col min-h-0 overflow-y-auto">
             {/* Hero image */}
             <div className="relative h-56 md:h-64 flex-shrink-0 overflow-hidden">
-              <img
-                src={quest.image_url}
-                alt={quest.name}
-                className="absolute inset-0 w-full h-full object-cover"
-                crossOrigin="anonymous"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none" }}
-              />
+              {quest.image_url && (
+                <img
+                  src={quest.image_url}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(event) => { event.currentTarget.hidden = true }}
+                />
+              )}
               {/* Gradient: dark bottom + slight dark overall */}
               <div className="absolute inset-0 bg-gradient-to-t from-card via-card/50 to-black/30" />
               <div className="absolute inset-0 bg-gradient-to-r from-transparent to-card/60 hidden md:block" />

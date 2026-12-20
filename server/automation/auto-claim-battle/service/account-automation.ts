@@ -3,8 +3,8 @@ import settings from "../config/settings"
 import {
   getPlayerData,
   getAttackTargets,
-  getHiveDexScrapBalance,
 } from "../../../shared/api/terracore"
+import { AutomationTransferReceipts, configuredScrapSweepProtocol, getSidechainTokenBalance } from "../../../shared/api/token-transfer"
 import { BlockchainService } from "./blockchain"
 import {
   logInfo,
@@ -33,6 +33,10 @@ export class AccountAutomationService {
   private accounts:    AccountConfig[]
   private blockchain:  BlockchainService
   private mainAccount: string
+  private protocol = settings.transfer.enabled
+    ? configuredScrapSweepProtocol(settings.transfer.protocol)
+    : settings.transfer.protocol
+  private receipts = new AutomationTransferReceipts()
 
   constructor(accounts: AccountConfig[], mainAccount = "") {
     this.accounts    = accounts
@@ -164,14 +168,18 @@ export class AccountAutomationService {
         logInfo(`[transfer] ${account.username} is the main account — skipping self-transfer`)
       } else {
         try {
-          // Wait for the claim mint to propagate on HiveDEX
-          const propagationDelay = settings.delays.claimPropagation
-          logInfo(`Waiting ${propagationDelay / 1_000}s for claim to propagate on HiveDEX...`)
-          await delay(propagationDelay)
+          const previous = await this.receipts.check(account.username, this.mainAccount)
+          if (previous) return { result: "claimed", transferred: previous === "confirmed" }
 
-          const heBalance = await getHiveDexScrapBalance(account.username)
+          if (this.protocol === "hivedex") {
+            const propagationDelay = settings.delays.claimPropagation
+            logInfo(`Waiting ${propagationDelay / 1_000}s for claim to propagate on HiveDEX...`)
+            await delay(propagationDelay)
+          }
+
+          const heBalance = await getSidechainTokenBalance(this.protocol, account.username, "SCRAP")
           logInfo(
-            `[HiveDEX balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
+            `[${this.protocol} balance] ${account.username} — ${heBalance.toFixed(3)} SCRAP` +
             ` (allowance: ${settings.transfer.scrapAllowance})`,
           )
 
@@ -179,14 +187,16 @@ export class AccountAutomationService {
 
           if (sendAmt >= 0.001) {
             logTransfer(account.username, this.mainAccount, sendAmt)
-            await this.blockchain.transferScrap(
+            const txId = await this.blockchain.transferScrap(
               account.username,
               account.active_key,
               this.mainAccount,
               sendAmt,
               settings.transfer.memo,
+              this.protocol,
             )
-            transferred = true
+            transferred = this.protocol === "engine" ||
+              await this.receipts.wait(account.username, this.mainAccount, txId) === "confirmed"
           } else {
             logWarning(
               `Transfer skipped for ${account.username} — balance ${heBalance.toFixed(3)} SCRAP` +

@@ -40,17 +40,17 @@ export function AddAccount({ onAdd, existingUsernames }: AddAccountProps) {
             setError("")
           }}
           placeholder="Enter username..."
-          className="bg-muted border-border text-foreground placeholder:text-muted-foreground h-9 text-sm"
+          className="bg-muted border-border text-foreground placeholder:text-muted-foreground h-11 text-sm"
           aria-label="Hive username"
         />
         {error && (
-          <p className="text-[11px] text-destructive">{error}</p>
+          <p className="text-sm text-destructive" role="alert">{error}</p>
         )}
       </div>
       <Button
         type="submit"
         size="sm"
-        className="h-9 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-1.5"
+        className="h-11 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-1.5"
       >
         <PlusCircle className="size-4" data-icon="inline-start" />
         Add Account
